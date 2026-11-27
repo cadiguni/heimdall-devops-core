@@ -14,8 +14,8 @@ ideia.
 | `terraform import` | state real (preflight); backend local (`--apply`) |
 | `terraform states coverage` | assinatura real (16 RGs) cruzada com container real (61 states) |
 | `terraform states remap` | move real: 3 ids novos conferidos no Azure (plano); runner falso (`--apply`) |
-| `pipeline diagnose` | corpus de 11 falhas reais |
-| `pipeline diagnose --run` / `--url` e template de passo `failed()` | **só API simulada** — ver "Próximo" |
+| `pipeline diagnose` | corpus de 12 falhas reais (11 de Terraform, 1 de IIS) |
+| `pipeline diagnose --run` / `--url` e template de passo `failed()` | execução real (2026-11-27): task certa achada, carimbo de tempo e CRLF conferidos. Backend vindo de task irmã e o template ainda **só com API simulada** |
 | `pipeline variables` | organização real, 63 grupos e 398 variáveis |
 | `pipeline connections` | organização real, 61 service connections |
 | `pipeline references` | organização real: 61 conexões e 67 Variable Groups varridos |

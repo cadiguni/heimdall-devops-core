@@ -667,7 +667,8 @@ linha 8: terraform init -backend-config=access_key=<70 caracteres omitidos> …
   parametro=access_key  tamanho=70
 ```
 
-O catálogo atual reconhece onze assinaturas, todas derivadas de falhas reais:
+O catálogo atual reconhece doze assinaturas, todas derivadas de falhas reais
+(onze de Terraform e uma de deploy em IIS on-premises):
 
 | Assinatura | O que é |
 | --- | --- |
@@ -681,6 +682,7 @@ O catálogo atual reconhece onze assinaturas, todas derivadas de falhas reais:
 | `parent-resource-not-found` | 404 `ParentResourceNotFound` |
 | `invalid-storage-account-name` | nome fora das regras do Azure — diz qual regra quebrou |
 | `missing-pipeline-input` | input obrigatório da task do Azure DevOps vazio |
+| `iis-object-not-found` | deploy em IIS: app pool ou site não existe no servidor de destino. Independe do idioma do Windows; verificado só com mensagem em português |
 | `deprecated-argument` | aviso: vai virar erro no próximo major do provider |
 
 **Nada é executado.** Os comandos sugeridos são impressos para você conferir e
@@ -893,7 +895,7 @@ acusa todo arquivo como mal formatado.
 | `terraform states rm` / `mv` | preflight verificado contra state real; `--apply` com teste de integração em backend local |
 | `terraform states coverage` | verificado contra 16 resource groups e 61 states reais; 5 com state, 11 sem, 2 rastreando RG ausente |
 | `terraform states remap` | plano verificado contra um move real: os 3 ids novos existem na assinatura de destino. O `--apply` só tem teste com runner falso |
-| `pipeline diagnose` | funcionando, 11 assinaturas cobrindo um corpus de 11 falhas reais. `--run`/`--url` e o template de pipeline só têm teste com a API simulada |
+| `pipeline diagnose` | funcionando, 12 assinaturas cobrindo um corpus de 12 falhas reais. `--run`/`--url` e o template de pipeline só têm teste com a API simulada |
 | `pipeline variables` | verificado contra uma organização real de 63 grupos; aponta segredo não marcado |
 | `pipeline connections` | verificado contra 61 service connections reais; separa o que vence do que não vence |
 | `pipeline references` | verificado contra a organização real: 61 conexões, 67 Variable Groups; achou 9 grupos citando uma assinatura migrada |

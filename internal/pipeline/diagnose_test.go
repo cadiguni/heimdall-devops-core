@@ -282,3 +282,43 @@ func TestSegredoMascaradoNaoViraAchado(t *testing.T) {
 		}
 	}
 }
+
+// Caso real de deploy em IIS. O texto da mensagem vem no idioma do servidor e
+// com acento estragado; o que a assinatura usa é o que não se traduz.
+func TestDiagnoseIISObjetoNaoEncontrado(t *testing.T) {
+	f, err := os.Open("testdata/pipeline_log_iis_apppool.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+
+	d, err := Diagnose(f, "iis")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Findings) != 1 {
+		t.Fatalf("achados = %+v", d.Findings)
+	}
+	got := d.Findings[0]
+	if got.Signature != "iis-object-not-found" || got.Line != 10 {
+		t.Errorf("achado = %+v", got)
+	}
+	if got.Details["object_type"] != "APPPOOL" || got.Details["name"] != "AppPoolExemplo" {
+		t.Errorf("detalhes = %v", got.Details)
+	}
+}
+
+// O exit code do appcmd sozinho é consequência e não pode virar achado; e um
+// erro do appcmd que não é "objeto não encontrado" também não.
+func TestDiagnoseIISNaoCasaOutrosErros(t *testing.T) {
+	log := `##[error]Process 'appcmd.exe' exited with code '1168'.
+ERROR ( message:Failed to start APPPOOL "AppPoolExemplo". )`
+
+	d, err := Diagnose(strings.NewReader(log), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.HasFindings() {
+		t.Errorf("achados = %+v", d.Findings)
+	}
+}

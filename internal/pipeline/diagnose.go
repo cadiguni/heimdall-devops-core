@@ -130,7 +130,9 @@ func readLines(r io.Reader) ([]string, error) {
 
 	var lines []string
 	for scanner.Scan() {
-		line := scanner.Text()
+		// Agente Windows grava o log em CRLF (verificado num log real da
+		// API), e o bufio.Scanner só corta o \n.
+		line := strings.TrimSuffix(scanner.Text(), "\r")
 		if len(lines) == 0 {
 			line = strings.TrimPrefix(line, "\ufeff")
 		}

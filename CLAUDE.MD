@@ -142,7 +142,7 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
   library citando a assinatura sem nenhuma conexão do projeto apontar para ela
   vira nota. Verificado contra a organização real, onde achou 9 grupos.
 - `pipeline diagnose` — reconhece falhas em log de pipeline e sugere correção.
-  Onze assinaturas derivadas de logs reais. Extrai o backend do log do init
+  Doze assinaturas derivadas de logs reais (onze de Terraform, uma de IIS). Extrai o backend do log do init
   (a task imprime o -backend-config antes de executar), então o comando de
   import sai completo, apontando ao state da execução. `--fail-on-findings`
   para uso como passo de pipeline. Com `--run`/`--url` lê a execução direto da

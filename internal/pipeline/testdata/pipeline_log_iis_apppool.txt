@@ -1,0 +1,12 @@
+2026-11-27T12:13:57.9892742Z ##[section]Starting: Start pool | Api exemplo
+2026-11-27T12:13:57.9904274Z ==============================================================================
+2026-11-27T12:13:57.9904496Z Task         : IIS web app manage
+2026-11-27T12:13:57.9904594Z Description  : Create or update websites, web apps, virtual directories, or application pools
+2026-11-27T12:13:57.9904752Z Version      : 0.280.0
+2026-11-27T12:13:57.9904850Z Author       : Microsoft Corporation
+2026-11-27T12:13:57.9904953Z Help         : https://docs.microsoft.com/azure/devops/pipelines/tasks/deploy/iis-web-app-management-on-machine-group
+2026-11-27T12:13:57.9905128Z ==============================================================================
+2026-11-27T12:13:59.5608618Z ##[command]"C:\Windows\system32\inetsrv\appcmd.exe" start apppool /apppool.name:"AppPoolExemplo"
+2026-11-27T12:13:59.6402224Z ERROR ( message:N�o � poss�vel encontrar o objeto APPPOOL com o identificador "AppPoolExemplo". )
+2026-11-27T12:13:59.7944963Z ##[error]Process 'appcmd.exe' exited with code '1168'.
+2026-11-27T12:13:59.8326212Z ##[section]Finishing: Start pool | Api exemplo

@@ -77,3 +77,24 @@ O Azure DevOps troca por `***` o valor de variável marcada como secreta. A
 fixture precisa preservar isso, porque é o caso normal — e o caso anormal (valor
 em texto puro, por a variável não estar marcada) é construído em memória no
 teste, nunca gravado em arquivo.
+
+## Fixture de IIS (on-premises)
+
+`pipeline_log_iis_apppool.txt` é o log real de uma task `IIS web app manage`
+que tentou iniciar um app pool inexistente no servidor. Primeira falha do
+corpus que não é de Terraform.
+
+Higienizado: nome da task e do app pool viraram `Api exemplo` e
+`AppPoolExemplo`. Servidor, cliente e pipeline não aparecem no log da task
+(estão só no nome do job), então não há o que substituir.
+
+Preservado de propósito, porque é o que o caso testa:
+
+- O **carimbo de tempo** em cada linha, como vem da API e do "Download logs".
+- A mensagem em **português com os acentos estragados** (`N\ufffdo \ufffd
+  poss\ufffdvel`): o servidor tem Windows em português e o agente não converte
+  o code page. A assinatura não pode depender do texto traduzido.
+
+O log original vinha em CRLF; a fixture está em LF porque o repositório é
+versionado em LF (`.gitattributes`). O CRLF tem teste próprio, construído em
+memória.

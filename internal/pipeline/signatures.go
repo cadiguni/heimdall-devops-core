@@ -34,7 +34,8 @@ var withAddressRe = regexp.MustCompile(`^\s*(?:│)?\s*with\s+(\S+?),\s*$`)
 // signatures é o catálogo, em ordem de precedência: a primeira que casa vence,
 // então as específicas vêm antes das genéricas.
 //
-// O catálogo saiu de um corpus de 11 falhas reais de pipeline. Erros que são
+// O catálogo saiu de um corpus de 12 falhas reais de pipeline (11 de
+// Terraform e 1 de deploy em IIS). Erros que são
 // só consequência ("TerraformPlanFailed", "failed with exit code 1") ficam de
 // fora de propósito: aparecem em toda falha e não apontam para causa nenhuma.
 var signatures = []signature{
@@ -194,6 +195,31 @@ var signatures = []signature{
 				details["address"] = address
 			}
 			return details, nil
+		},
+	},
+	{
+		// Primeira assinatura fora do Terraform: deploy em IIS on-premises.
+		//
+		// O texto da mensagem vem no idioma do Windows do servidor, e o agente
+		// ainda estraga os acentos (o "Não é possível" do log real chegou como
+		// "N\ufffdo \ufffd poss\ufffdvel"). Por isso o padrão se apoia só no
+		// que não é traduzido: o "ERROR ( message:" do appcmd, o tipo do
+		// objeto em maiúsculas e o nome entre aspas depois de
+		// "identificador"/"identifier". Verificado só com o log em português;
+		// a forma em inglês ("Cannot find APPPOOL object with identifier") é
+		// a do mesmo modelo de mensagem, mas não tem amostra.
+		id:       "iis-object-not-found",
+		title:    "Objeto do IIS não existe no servidor de destino",
+		severity: SeverityError,
+		cause: "A task de IIS tentou operar um app pool ou site que não existe no servidor: " +
+			"nome no pipeline diferente do configurado no IIS, variável que resolveu para outro " +
+			"nome, ou objeto nunca criado neste servidor (comum em servidor novo ou espelho).",
+		action: "No servidor, conferir com 'appcmd list apppool' (ou 'list site') se o nome existe. " +
+			"Se não existir, criar o objeto antes do passo que falhou (a mesma task 'IIS web app " +
+			"manage' cria) ou corrigir o nome/variável no pipeline.",
+		re: regexp.MustCompile(`ERROR \( message:.*\b(APPPOOL|SITE|APP|VDIR)\b[^"]*(?:identificador|identifier) "([^"]+)"`),
+		enrich: func(match []string, _ []string, _ int) (map[string]string, []string) {
+			return map[string]string{"object_type": match[1], "name": match[2]}, nil
 		},
 	},
 	{

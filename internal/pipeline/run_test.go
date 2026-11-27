@@ -304,3 +304,18 @@ func TestDiagnoseLogComCarimbo(t *testing.T) {
 		t.Errorf("backend = %+v", d.Backend)
 	}
 }
+
+// Log de agente Windows vem em CRLF: o \r não pode sobrar no fim da linha.
+func TestDiagnoseLogCRLF(t *testing.T) {
+	crlf := strings.ReplaceAll(logDoInit+logDoApply, "\n", "\r\n")
+	d, err := Diagnose(strings.NewReader(crlf), "crlf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Findings) != 1 || d.Findings[0].Details["address"] != "azurerm_resource_group.rg[0]" {
+		t.Errorf("achados = %+v", d.Findings)
+	}
+	if d.Backend.Key != "dev/app.tfstate" {
+		t.Errorf("backend = %+v", d.Backend)
+	}
+}
