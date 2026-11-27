@@ -512,5 +512,5 @@ MSYS_NO_PATHCONV=1 heimdall terraform import azurerm_resource_group.rg /subscrip
 ```
 
 **`go install …@latest` entrega um binário sem o comando novo.** O proxy do Go
-leva alguns minutos para indexar. Use a versão explícita (`@v0.2.0`) ou instale
+leva alguns minutos para indexar. Use a versão explícita (`@v0.3.0`) ou instale
 do checkout.

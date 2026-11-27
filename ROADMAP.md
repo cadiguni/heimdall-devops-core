@@ -21,7 +21,7 @@ ideia.
 | `pipeline references` | organização real: 61 conexões e 67 Variable Groups varridos |
 | `net check` | DNS, TCP, TLS, HTTP contra alvos públicos reais; SQL Server contra o gateway do Azure SQL; demais bancos e filas **só servidor simulado** |
 | perfis de configuração | `--profile` verificado contra o container e a organização reais |
-| `heimdall version` e tags `v0.1.0`/`v0.2.0` | `go install …@v0.2.0` instala por versão, sem clonar |
+| `heimdall version` e tags `v0.1.0` a `v0.3.0` | `go install …@v0.2.0` instala por versão, sem clonar |
 
 ## Usar antes de construir
 
