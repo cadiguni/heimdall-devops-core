@@ -118,7 +118,9 @@ func writeGroup(w io.Writer, g group) error {
 	return writeCommands(w, g)
 }
 
-func writeCommands(w io.Writer, g group) error {
+// uniqueCommands junta os comandos das ocorrências sem repetir: seis
+// ocorrências do mesmo recurso não são seis imports.
+func uniqueCommands(g group) []string {
 	var commands []string
 	seen := map[string]bool{}
 	for _, f := range g.findings {
@@ -129,6 +131,11 @@ func writeCommands(w io.Writer, g group) error {
 			}
 		}
 	}
+	return commands
+}
+
+func writeCommands(w io.Writer, g group) error {
+	commands := uniqueCommands(g)
 	if len(commands) == 0 {
 		return nil
 	}

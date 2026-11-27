@@ -83,7 +83,8 @@ Windows, o instalador só atualiza o PATH de shells abertos depois dele.
 | `terraform states coverage` | o data plane acima **e** leitura na assinatura (`Reader`). São permissões diferentes, e o comando diz qual faltou |
 | `pipeline references` | leitura dos Variable Groups e das service connections do projeto; com `--skip-devops`, nada |
 | `pipeline variables`, `pipeline connections` | leitura dos Variable Groups / service connections do projeto |
-| `terraform plan-review`, `pipeline diagnose` | nada — leem arquivo local |
+| `terraform plan-review`, `pipeline diagnose --log` | nada — leem arquivo local |
+| `pipeline diagnose --run`/`--url` | leitura de build no projeto (`Build (Read)`). Dentro da pipeline, a identidade do build já tem |
 
 Quem usa access key no dia a dia frequentemente **não tem** a role de data plane
 atribuída ao próprio usuário. O sintoma é **403 na listagem**, não erro de login.
@@ -137,6 +138,34 @@ heimdall pipeline diagnose --log logs-raw/meu-log.txt
 
 `logs-raw/` é ignorado pelo git de propósito — log de pipeline costuma carregar
 subscription ID e, às vezes, segredo que caiu no stdout.
+
+### `pipeline diagnose --url` — a primeira verificação real ainda está pendente
+
+Pegue uma execução que **falhou** num passo de Terraform e copie o link da barra
+de endereço:
+
+```sh
+heimdall pipeline diagnose --url 'https://dev.azure.com/<org>/<projeto>/_build/results?buildId=<id>'
+```
+
+O que conferir, nessa ordem — cada item é uma suposição que só a API real
+confirma:
+
+1. **A task certa.** O cabeçalho `=== Task que falhou:` deve nomear a mesma
+   task que aparece em vermelho no portal.
+2. **O backend.** Se a execução tem init numa task e plan/apply em outra, deve
+   aparecer `(backend lido do log da task anterior "...")` e o
+   `Backend da execução:` igual ao `-backend-config` do init.
+3. **O endereço.** Num caso de "already exists", os detalhes devem trazer
+   `address=` preenchido. Se vier sem, o carimbo de tempo do log da API tem
+   formato diferente do esperado (`2026-10-13T12:00:00.1234567Z `).
+4. **Execução em andamento.** Rode de novo com o link de uma execução ainda
+   rodando que já tenha uma task falhada: o log dela precisa vir — é disso que
+   o template de pipeline depende.
+
+Para o template, inclua `pipelines/templates/heimdall-diagnose.yml` num job de
+teste com um passo `exit 1` depois do init, e confira a aba de resumo da
+execução.
 
 ### `terraform plan-review` — precisa de terraform, não de nuvem
 

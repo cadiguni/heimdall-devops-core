@@ -15,6 +15,7 @@ ideia.
 | `terraform states coverage` | assinatura real (16 RGs) cruzada com container real (61 states) |
 | `terraform states remap` | move real: 3 ids novos conferidos no Azure (plano); runner falso (`--apply`) |
 | `pipeline diagnose` | corpus de 11 falhas reais |
+| `pipeline diagnose --run` / `--url` e template de passo `failed()` | **só API simulada** — ver "Próximo" |
 | `pipeline variables` | organização real, 63 grupos e 398 variáveis |
 | `pipeline connections` | organização real, 61 service connections |
 | `pipeline references` | organização real: 61 conexões e 67 Variable Groups varridos |
@@ -41,6 +42,15 @@ código. Valem mais do que qualquer item abaixo.
   federação elimina uma renovação futura e um motivo de pipeline quebrada.
 
 ## Próximo
+
+### Rodar o `diagnose --url` e o template contra a API real
+**Dívida de verificação, a mais barata da lista.** O formato de build, timeline
+e log (texto com carimbo de tempo e BOM) veio da referência da API 7.1, e os
+testes usam respostas montadas a partir dela. O roteiro está no TESTING.md, e
+a pergunta que mais importa é a quarta: o log da task que falhou já está
+disponível enquanto o job ainda roda? O template depende disso. Se não
+estiver, o template passa a rodar num job separado com `dependsOn` e
+`condition: failed()`.
 
 ### `states coverage` em vários containers de uma vez
 **Achado real, 2026-10-13, e o mais forte da lista: a falta disso já produziu
@@ -97,6 +107,83 @@ Mesma ideia da detecção de irregularidade nos states: agrupar por GUID de
 assinatura no nome e apontar os candidatos a duplicata. Barato, e cada par
 desses é uma conexão a menos para renovar quando o segredo vencer.
 
+## Propostas de 2026-11-27: o heimdall como ferramenta de todo dia
+
+Nenhuma destas veio de achado real ainda. Vieram de olhar onde está o atrito
+de uso: na maioria das vezes, o trabalho entre ter o problema e conseguir rodar
+o heimdall é maior que o trabalho do próprio heimdall. A ordem é a de
+prioridade, e a regra do projeto continua valendo: assinatura nova só com log
+real.
+
+### Gerar blocos `import {}` a partir do `coverage`
+Hoje o `coverage` diz quais resource groups não têm state, e para aí. O passo
+seguinte é listar os recursos de cada RG pelo ARM e escrever um arquivo de
+blocos `import` (Terraform 1.5+), para usar com
+`terraform plan -generate-config-out`. Nada é aplicado e o state não é
+editado: o plano mostra tudo antes, como os princípios pedem. Os 11 RGs sem
+state do achado de 2026-10-13 viram fila de trabalho em vez de relatório.
+Depende do `coverage` em vários containers, senão a fila nasce com RG que tem
+state em outro lugar.
+
+### `heimdall check`: quem sou eu e o que consigo ler
+Diz quem está logado, em qual tenant, e testa leitura no Storage (data plane),
+no ARM (`Reader`) e no Azure DevOps. A confusão de 403 no Storage com acesso de
+portal, e a do HTTP 203 com página de login, já apareceram e estão explicadas
+em mensagem de erro. Um comando que testa tudo de uma vez evita descobri-las
+uma por comando.
+
+### Binários prontos por release
+Instalar hoje exige Go 1.25 na máquina, o que barra boa parte de quem usaria.
+goreleaser no workflow de tag, publicando para Linux, Windows e macOS. O
+template de pipeline também ganharia: baixar um binário é mais rápido e
+depende de menos coisa que `GoTool` + `go install`.
+
+### `pipeline failures`: o que mais quebra
+`--definition X --since 7d`: lista as execuções que falharam e agrupa por
+assinatura, reaproveitando o `DiagnoseRun`. Responde "qual erro mais se
+repete" e, com um `--save-unmatched` gravando em `logs-raw/` os logs que
+nenhuma assinatura reconheceu, aumenta o corpus de 11 casos do jeito que a
+regra do projeto pede: com log real por trás. É o caminho mais provável para
+destravar a assinatura de state lock preso.
+
+### `pipeline preview`: o YAML como ele vai rodar
+A API `_apis/pipelines/{id}/preview` devolve o YAML final, com templates
+expandidos e parâmetros resolvidos. Pode ser a definição que falta ao
+`pipeline templates` (em "Depois"): erro de template hoje só aparece na hora de
+enfileirar. Somente leitura.
+
+### `plan-review -o markdown` e comentário no PR
+O gate já existe. Faltam o markdown, reaproveitando o padrão do
+`diagnose -o markdown`, e, depois, publicar no PR do Azure Repos. Publicar é
+escrita, então precisa de `--apply` ou similar.
+
+### Checar o backend antes de rodar
+Validar o `-backend-config` do YAML e dos tfvars contra a convenção de nomes.
+Os 3 states com `key=` no caminho e o `$(AliasAssinaturaParaTFState)` não
+resolvido foram achados pelo `states list` depois do estrago. Pegos antes, nem
+teriam virado state.
+
+### Blocos `moved` em vez de `states mv`
+Quando a mudança é refatoração de módulo, gerar o bloco `moved` deixa a
+mudança revisável em PR e roda no apply normal. O CLAUDE.MD já aceita `moved`
+como caminho.
+
+### Perfil sem digitar
+Deduzir org e projeto do `git remote` (`dev.azure.com/org/projeto`), e um
+`heimdall profile init` que descobre os containers da conta e escreve o
+`.heimdall.yaml`. O `--run 123` sozinho, dentro do repositório, passaria a
+bastar.
+
+### `heimdall mcp`
+Expor os comandos de leitura como ferramentas para um assistente de IA. A
+lógica de domínio já é pura, então o trabalho é parecido com o do
+`heimdall-server`, com demanda mais próxima. Só leitura; nenhum `--apply` por
+esse caminho.
+
+### O que fica de fora
+Virar invólucro de `az` ou `terraform`, ou refazer tflint e checkov. O valor do
+heimdall está nas perguntas que essas ferramentas não respondem.
+
 ## Depois
 
 ### O move em si, entre assinaturas
@@ -128,7 +215,9 @@ preflight contra o state. Hoje o `diagnose` monta o comando mas não sabe contra
 qual backend rodá-lo.
 
 Agora que os perfis existem, ele tem como saber qual backend é qual: bastaria
-um `--profile` no diagnose.
+um `--profile` no diagnose. Com o `diagnose --run`, o log nem precisa ser
+baixado: o `doctor` recebe o link da execução e o backend já vem do log do
+init.
 
 ### `cmd/heimdall-server`
 O portal HTTP previsto na arquitetura. A lógica de domínio já está em funções
@@ -145,6 +234,10 @@ provadas:
 - A leitura da metadata `terraformlockid` só tem teste unitário: o lease usado
   na verificação foi criado por fora do Terraform, então não havia metadata.
   Fecha sozinha no primeiro lock preso de verdade.
+- O exemplo do README com `diagnose --log` como passo `failed()` imprime o
+  relatório no stdout do passo. O agente executa `##vso[` que apareça ali, e a
+  evidência é texto de log alheio. O template novo grava em arquivo; o exemplo
+  antigo deveria fazer o mesmo, ou o texto deveria neutralizar `##vso[`.
 - O workflow de CI nunca rodou. A sintaxe do YAML não foi validada localmente,
   só os comandos que ele executa.
 

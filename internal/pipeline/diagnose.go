@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 )
 
@@ -82,7 +83,10 @@ func Diagnose(r io.Reader, source string) (*Diagnosis, error) {
 	if err != nil {
 		return nil, err
 	}
+	return diagnoseLines(lines, source), nil
+}
 
+func diagnoseLines(lines []string, source string) *Diagnosis {
 	diagnosis := &Diagnosis{
 		Source:       source,
 		LinesScanned: len(lines),
@@ -117,7 +121,7 @@ func Diagnose(r io.Reader, source string) (*Diagnosis, error) {
 
 	applyBackendToCommands(diagnosis.Findings, diagnosis.Backend)
 
-	return diagnosis, nil
+	return diagnosis
 }
 
 func readLines(r io.Reader) ([]string, error) {
@@ -126,12 +130,31 @@ func readLines(r io.Reader) ([]string, error) {
 
 	var lines []string
 	for scanner.Scan() {
-		lines = append(lines, scanner.Text())
+		line := scanner.Text()
+		if len(lines) == 0 {
+			line = strings.TrimPrefix(line, "\ufeff")
+		}
+		lines = append(lines, stripTimestamp(line))
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("lendo log: %w", err)
 	}
 	return lines, nil
+}
+
+// logTimestamp é o carimbo que o agente do Azure DevOps põe em cada linha do
+// log, tanto na API quanto no "Download logs" do portal:
+// "2026-10-13T12:00:00.1234567Z ".
+var logTimestamp = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?`)
+
+// stripTimestamp tira o carimbo de tempo do começo da linha.
+//
+// Sem isto, a assinatura que depende de começo de linha (o "with endereço,"
+// que o Terraform imprime abaixo do erro) não casa em log vindo da API, e o
+// achado de "recurso já existe" sai sem endereço e sem comando de import.
+// Só um espaço é removido depois do Z: a indentação que vem depois é do log.
+func stripTimestamp(line string) string {
+	return logTimestamp.ReplaceAllLiteralString(line, "")
 }
 
 // cleanLine tira a moldura que o Terraform desenha em volta dos erros ("╷│╵")

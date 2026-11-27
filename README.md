@@ -524,7 +524,52 @@ que fazer. Quando o log traz dado suficiente, monta o comando de correção.
 ```sh
 heimdall pipeline diagnose --log build.log
 terraform plan 2>&1 | heimdall pipeline diagnose --log -
+heimdall pipeline diagnose --url 'https://dev.azure.com/minhaorg/MeuProjeto/_build/results?buildId=123'
+heimdall pipeline diagnose --run 123 --profile devops
 ```
+
+**Direto da execução, sem baixar log.** Com `--url` (o link copiado da barra de
+endereço do portal) ou `--run` (o buildId, com `--org`/`--project` ou
+`--profile`), o heimdall lê a timeline da execução, acha as tasks que falharam
+e baixa só o log delas:
+
+```
+Projeto: https://dev.azure.com/minhaorg/MeuProjeto
+Execução: infra-app #20261013.4 (buildId 123)
+  branch: main
+  resultado: falhou
+
+=== Task que falhou: Terraform Apply  (job Terraform)
+(backend lido do log da task anterior "Terraform Init")
+Log: execução 123, log 5 (Terraform Apply) (7 linhas)
+Backend da execução: stexemplo/meutime/dev/app.tfstate
+...
+Falharam sem log próprio (1) — o que o Azure DevOps registrou:
+  [Job] Testes lentos
+    erro: The job running on agent X ran longer than the maximum time of 60 minutes.
+```
+
+O init roda numa task e o plan/apply que quebra roda em outra, então o log da
+task que falhou quase nunca traz o backend. Quando falta, as tasks anteriores
+do mesmo job são lidas só para extraí-lo — da mais próxima para a mais
+distante, parando na primeira que tem `-backend-config`, porque misturar
+campos de dois inits montaria um state que não existe.
+
+Nós que falharam **sem log** (timeout de job, agente perdido, task que nem
+começou) aparecem com a mensagem que o próprio Azure DevOps registrou. Um job
+que só falhou porque uma task dele falhou não se repete: quem explica é a task.
+
+O link pode ser de `dev.azure.com` ou de `*.visualstudio.com`. Link de release
+clássico (`_releaseProgress`) é recusado: tem outra API e outro modelo de log.
+Se `--org`/`--project` contradizem o link, é erro — escolher um em silêncio
+diagnosticaria a execução de outro projeto.
+
+O carimbo de tempo que o agente põe em cada linha (e o BOM do começo do
+arquivo) é removido antes da análise, então o mesmo vale para o `--log` com um
+arquivo do "Download logs" do portal. Antes disso, o endereço do recurso não
+era achado nesses arquivos e o `import` saía sem comando.
+
+`-o markdown` gera o relatório no formato do resumo da execução (abaixo).
 
 ```
 21 achado(s): 19 erro(s), 2 aviso(s)
@@ -580,6 +625,34 @@ sem haver o que corrigir agora.
 Para o log do `init` entrar na análise junto com o da falha, concatene os dois
 arquivos — é dele que vem o backend.
 
+**Diagnóstico publicado na página da execução.** O template
+[`pipelines/templates/heimdall-diagnose.yml`](pipelines/templates/heimdall-diagnose.yml)
+é um passo com `condition: failed()` para o fim do job: instala o heimdall,
+roda `diagnose --url` contra a própria execução e publica o markdown na aba de
+resumo com `##vso[task.uploadsummary]`. Quem abre a execução que quebrou vê a
+causa e o comando de correção sem rodar nada.
+
+```yaml
+steps:
+  - ...  # init, plan, apply
+  - template: pipelines/templates/heimdall-diagnose.yml@heimdall
+    parameters:
+      heimdallVersion: vX.Y.Z
+```
+
+Dentro da pipeline a autenticação é o `System.AccessToken` do job, mapeado como
+`SYSTEM_ACCESSTOKEN` no `env` do passo. Não é PAT: vence quando o job acaba, é
+mascarado pelo agente, e só é usado quando `TF_BUILD` também está definido — um
+token esquecido no shell local não troca a identidade dos comandos em
+silêncio. Fora da pipeline, continua o `DefaultAzureCredential`.
+
+A saída vai para arquivo, nunca para o stdout do passo: o agente interpreta
+`##vso[` no stdout como comando, e a evidência é texto de log alheio.
+
+> Ainda não rodou numa pipeline de verdade. O `--url` e o `--run` têm teste com
+> a API simulada; falta confirmar contra a API real que o log da task que falhou
+> já está disponível enquanto o job ainda roda.
+
 **Credencial do backend em texto puro.** Uma das assinaturas é de segurança: o
 Azure DevOps troca por `***` o valor de variável marcada como secreta, então um
 `-backend-config=access_key=` com valor inteiro no log significa que a variável
@@ -611,8 +684,8 @@ O catálogo atual reconhece onze assinaturas, todas derivadas de falhas reais:
 | `deprecated-argument` | aviso: vai virar erro no próximo major do provider |
 
 **Nada é executado.** Os comandos sugeridos são impressos para você conferir e
-rodar. E o comando sempre sai com 0 quando funciona: diagnosticar não é
-reprovar, então não há gate aqui.
+rodar. Sem `--fail-on-findings` o comando sempre sai com 0 quando funciona:
+diagnosticar não é reprovar.
 
 Erros que são só consequência (`TerraformPlanFailed`, `failed with exit code 1`)
 ficam fora do catálogo de propósito: aparecem em toda falha e não apontam para
@@ -820,12 +893,17 @@ acusa todo arquivo como mal formatado.
 | `terraform states rm` / `mv` | preflight verificado contra state real; `--apply` com teste de integração em backend local |
 | `terraform states coverage` | verificado contra 16 resource groups e 61 states reais; 5 com state, 11 sem, 2 rastreando RG ausente |
 | `terraform states remap` | plano verificado contra um move real: os 3 ids novos existem na assinatura de destino. O `--apply` só tem teste com runner falso |
-| `pipeline diagnose` | funcionando, 10 assinaturas cobrindo um corpus de 11 falhas reais |
+| `pipeline diagnose` | funcionando, 11 assinaturas cobrindo um corpus de 11 falhas reais. `--run`/`--url` e o template de pipeline só têm teste com a API simulada |
 | `pipeline variables` | verificado contra uma organização real de 63 grupos; aponta segredo não marcado |
 | `pipeline connections` | verificado contra 61 service connections reais; separa o que vence do que não vence |
 | `pipeline references` | verificado contra a organização real: 61 conexões, 67 Variable Groups; achou 9 grupos citando uma assinatura migrada |
 
-Três lacunas conhecidas:
+Quatro lacunas conhecidas:
+
+- O `pipeline diagnose --run`/`--url` e o template `heimdall-diagnose.yml`
+  ainda não rodaram contra a API real. O formato das respostas (build,
+  timeline, log em texto com carimbo de tempo) vem da referência da API 7.1,
+  não de uma execução de verdade.
 
 - A leitura da metadata `terraformlockid` do `states list` só tem teste
   unitário. Na verificação contra um lease real o blob tinha sido travado por

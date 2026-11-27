@@ -1,0 +1,71 @@
+# Diagnóstico automático de falha, para incluir no fim de um job.
+#
+# Quando um passo anterior do job falha, este template instala o heimdall,
+# diagnostica a própria execução e publica o resultado na aba de resumo
+# ("Extensions") da página da execução. Ninguém precisa baixar log nem
+# instalar nada para ver a causa provável e o comando de correção.
+#
+# Uso (no job que roda o Terraform):
+#
+#   resources:
+#     repositories:
+#       - repository: heimdall
+#         type: github
+#         name: cadiguni/heimdall-devops-core
+#         endpoint: <service connection do GitHub>
+#
+#   steps:
+#     - ...  # init, plan, apply
+#     - template: pipelines/templates/heimdall-diagnose.yml@heimdall
+#       parameters:
+#         heimdallVersion: vX.Y.Z
+#
+# Autenticação: usa o System.AccessToken do job, que vence quando o job acaba
+# e é mascarado pelo agente. Não há PAT nem service connection envolvida. A
+# identidade do build precisa de leitura de build no projeto, que já tem por
+# padrão.
+#
+# Somente leitura, e falha aqui nunca muda o resultado da execução
+# (continueOnError): o job já falhou, o diagnóstico só explica por quê.
+
+parameters:
+  # Versão do heimdall a instalar. Sem padrão de propósito: '@latest' depende
+  # do proxy.golang.org ter indexado a tag, e uma versão fixa faz o
+  # diagnóstico de hoje ser reproduzível amanhã.
+  - name: heimdallVersion
+    type: string
+
+  - name: goVersion
+    type: string
+    default: '1.25.4'
+
+steps:
+  - task: GoTool@0
+    displayName: 'heimdall: instalar Go'
+    condition: failed()
+    continueOnError: true
+    inputs:
+      version: ${{ parameters.goVersion }}
+
+  - bash: |
+      set -u
+      go install "github.com/cadiguni/heimdall-devops-core/cmd/heimdall@${HEIMDALL_VERSION}" || exit 1
+
+      resumo="${AGENT_TEMPDIRECTORY}/heimdall-diagnose.md"
+      url="${SYSTEM_COLLECTIONURI}${SYSTEM_TEAMPROJECT}/_build/results?buildId=${BUILD_BUILDID}"
+
+      # A saída vai para arquivo, nunca para o stdout do passo: o agente
+      # interpreta '##vso[' no stdout como comando, e a evidência é texto de
+      # log alheio.
+      if "$(go env GOPATH)/bin/heimdall" pipeline diagnose --url "$url" -o markdown > "$resumo"; then
+        echo "##vso[task.uploadsummary]${resumo}"
+      else
+        echo "##[warning]o heimdall não conseguiu diagnosticar esta execução"
+        exit 1
+      fi
+    displayName: 'heimdall: diagnosticar a falha'
+    condition: failed()
+    continueOnError: true
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      HEIMDALL_VERSION: ${{ parameters.heimdallVersion }}

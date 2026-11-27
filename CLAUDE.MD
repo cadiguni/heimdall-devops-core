@@ -145,7 +145,11 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
   Onze assinaturas derivadas de logs reais. Extrai o backend do log do init
   (a task imprime o -backend-config antes de executar), então o comando de
   import sai completo, apontando ao state da execução. `--fail-on-findings`
-  para uso como passo de pipeline.
+  para uso como passo de pipeline. Com `--run`/`--url` lê a execução direto da
+  API (timeline + log só das tasks que falharam), busca o backend nas tasks
+  anteriores do mesmo job e lista o que falhou sem log. `-o markdown` alimenta
+  o template `pipelines/templates/heimdall-diagnose.yml`, que publica o
+  diagnóstico no resumo da execução. Só testado com a API simulada.
 
 ## Sobre segredos em Variable Groups
 - Valor de variável só sai com `--show-values`, nunca por padrão: variável que
@@ -166,6 +170,15 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
   a evidência é a linha que contém o segredo, e um detector que reimprime o que
   achou não serve para nada. Só nome do parâmetro e tamanho vão para os
   detalhes.
+- Exceção ao "nunca PAT", e que não é PAT: dentro de pipeline, o
+  `System.AccessToken` do job, lido de `SYSTEM_ACCESSTOKEN` só quando
+  `TF_BUILD` também está definido. Vence quando o job acaba, é mascarado pelo
+  agente e só chega por mapeamento explícito no `env` do YAML. Sem o `TF_BUILD`
+  ele é ignorado, para um token esquecido no shell não trocar a identidade dos
+  comandos locais. Nunca há flag para token.
+- Quem roda o heimdall dentro de pipeline manda a saída para arquivo, não para
+  o stdout do passo: o agente executa `##vso[` que apareça no stdout, e a
+  evidência do diagnóstico é texto de log alheio.
 - Token sem o escopo certo faz o Azure DevOps responder HTTP 203 com a página
   de login em vez de 401, e o corpo decodifica em silêncio para lista vazia. O
   adapter reconhece esse status; sem isso, "sem permissão" apareceria como
@@ -211,6 +224,14 @@ si entrar no heimdall:
 - Comando sugerido só é montado com dado extraído do log. Sem o endereço do
   recurso, o achado sai sem comando — melhor nenhum comando que um `import`
   com endereço adivinhado.
+- O carimbo de tempo do agente (`2026-10-13T12:00:00.1234567Z `) e o BOM são
+  removidos na leitura, antes de qualquer assinatura. Vêm tanto da API quanto
+  do "Download logs" do portal, e quebravam a assinatura ancorada no começo da
+  linha (o `with endereço,`), que é a que gera o import.
+- Com `--run`/`--url`, só o log da task que falhou é varrido. As tasks
+  anteriores do mesmo job são lidas apenas para extrair o backend, parando na
+  primeira que traz `-backend-config` — misturar dois inits montaria um state
+  que não existe.
 - Log cru vai em `logs-raw/` (ignorado pelo git). Fixture em `testdata/` só
   depois de higienizada, e a higienização precisa preservar a semântica do
   caso (ver `internal/pipeline/testdata/README.md`).
