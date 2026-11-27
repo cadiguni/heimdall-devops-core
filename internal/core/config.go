@@ -29,6 +29,49 @@ type Profile struct {
 
 	Org     string `yaml:"org"`
 	Project string `yaml:"project"`
+
+	// Checks são as checagens de rede do 'heimdall net check' para este
+	// cliente ou ambiente.
+	Checks []Check `yaml:"checks"`
+}
+
+// Check é uma checagem de rede como escrita no arquivo de perfis.
+//
+// Não há campo de usuário nem de senha, e não é esquecimento: as checagens de
+// banco e fila provam que o serviço certo responde na porta sem autenticar.
+// Com a decodificação estrita, um "password" colocado aqui é recusado.
+type Check struct {
+	// Name é um rótulo livre para o relatório. Opcional.
+	Name string `yaml:"name"`
+
+	// Type é o tipo da checagem: dns, tcp, tls, http, postgres, mysql,
+	// sqlserver, redis, rabbitmq, servicebus.
+	Type string `yaml:"type"`
+
+	// Target é host, host:porta ou URL, conforme o tipo.
+	Target string `yaml:"target"`
+
+	// TLS liga TLS nos tipos em que ele é opcional (redis, rabbitmq). Ponteiro
+	// para distinguir "não informado" de "false".
+	TLS *bool `yaml:"tls"`
+
+	// ExpectStatus é o status HTTP exigido. Zero aceita qualquer coisa abaixo
+	// de 400.
+	ExpectStatus int `yaml:"expect_status"`
+
+	// WarnDays é a antecedência do aviso de certificado vencendo.
+	WarnDays *int `yaml:"warn_days"`
+
+	// Timeout por checagem, no formato do Go ("5s", "1m").
+	Timeout string `yaml:"timeout"`
+
+	// Follow segue redirecionamentos no http, como o curl -L.
+	Follow bool `yaml:"follow"`
+
+	// CAFile é o certificado público (PEM) de uma CA interna em que esta
+	// checagem confia, além das raízes do sistema. Caminho relativo é
+	// resolvido a partir do diretório do arquivo de perfis.
+	CAFile string `yaml:"ca_file"`
 }
 
 // Config é o arquivo de perfis.

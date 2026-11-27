@@ -19,6 +19,7 @@ ideia.
 | `pipeline variables` | organização real, 63 grupos e 398 variáveis |
 | `pipeline connections` | organização real, 61 service connections |
 | `pipeline references` | organização real: 61 conexões e 67 Variable Groups varridos |
+| `net check` | DNS, TCP, TLS, HTTP contra alvos públicos reais; SQL Server contra o gateway do Azure SQL; demais bancos e filas **só servidor simulado** |
 | perfis de configuração | `--profile` verificado contra o container e a organização reais |
 | `heimdall version` e tags `v0.1.0`/`v0.2.0` | `go install …@v0.2.0` instala por versão, sem clonar |
 
@@ -238,6 +239,11 @@ provadas:
   relatório no stdout do passo. O agente executa `##vso[` que apareça ali, e a
   evidência é texto de log alheio. O template novo grava em arquivo; o exemplo
   antigo deveria fazer o mesmo, ou o texto deveria neutralizar `##vso[`.
+- As checagens de Postgres, MySQL, Redis, RabbitMQ e Service Bus do
+  `net check` só falaram com servidor simulado, montado a partir da
+  especificação de cada protocolo. A de SQL Server já respondeu contra o
+  gateway do Azure SQL (2026-11-27: versão e "criptografia obrigatória"
+  lidas); falta uma instância on-premises.
 - O workflow de CI nunca rodou. A sintaxe do YAML não foi validada localmente,
   só os comandos que ele executa.
 

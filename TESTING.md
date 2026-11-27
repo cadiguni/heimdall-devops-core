@@ -84,6 +84,7 @@ Windows, o instalador só atualiza o PATH de shells abertos depois dele.
 | `pipeline references` | leitura dos Variable Groups e das service connections do projeto; com `--skip-devops`, nada |
 | `pipeline variables`, `pipeline connections` | leitura dos Variable Groups / service connections do projeto |
 | `terraform plan-review`, `pipeline diagnose --log` | nada — leem arquivo local |
+| `net check` | nada além de rede até os alvos |
 | `pipeline diagnose --run`/`--url` | leitura de build no projeto (`Build (Read)`). Dentro da pipeline, a identidade do build já tem |
 
 Quem usa access key no dia a dia frequentemente **não tem** a role de data plane
@@ -270,6 +271,47 @@ heimdall pipeline references --subscription <guid> --skip-devops --chdir .
 O heimdall não altera Variable Group nem service connection. Para alterar,
 `az pipelines variable-group variable update` altera só a variável indicada e
 preserva as secretas do grupo.
+
+### `net check` — rede, sem credencial nenhuma
+
+Não precisa de `az login`: só de rede. Comece por alvos públicos, que provam o
+comando sem depender do seu ambiente:
+
+```sh
+heimdall net check --check dns=dev.azure.com --check tls=dev.azure.com \
+  --check http=https://expired.badssl.com --check tls=wrong.host.badssl.com \
+  --check tcp=127.0.0.1:1
+```
+
+Esperado: DNS e TLS ok; o `expired` e o `wrong.host` em FALHA com o motivo
+("fora do período de validade", "o nome não bate"); a porta 1 com "conexão
+recusada". Código de saída 2.
+
+Os casos de cadeia, cada um com o problema que deve aparecer:
+
+```sh
+heimdall net check -v \
+  --check tls=incomplete-chain.badssl.com \
+  --check tls=self-signed.badssl.com \
+  --check tls=untrusted-root.badssl.com \
+  --check tls=tls-v1-0.badssl.com:1010 \
+  --check http=http://http.badssl.com \
+  --check tls=example.com:80
+```
+
+Esperado, na ordem: cadeia incompleta com o intermediário "FALTANDO no
+servidor"; autoassinado; raiz não confiável sugerindo `ca_file`; aviso de TLS
+1.0; aviso de site sem HTTPS; "não fala TLS".
+
+Depois, um perfil com `checks` de um ambiente seu. **A verificação pendente é
+a de banco e fila**: para cada tipo, um alvo que você sabe que está no ar deve
+dar ok com o nome do serviço no detalhe ("Postgres respondeu", "SQL Server
+respondeu (versão …)"). Se um deles der "não respondeu ao protocolo" num
+serviço que funciona, é diferença entre a especificação e o servidor real —
+traga a saída.
+
+Rode também de dentro de um agente da pipeline (um passo `script` com o
+mesmo comando): é lá que "funciona no meu notebook" costuma deixar de valer.
 
 ### `pipeline variables` e `pipeline connections`
 

@@ -13,6 +13,8 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
   plano, parser próprio para o arquivo de state (formato v4, que é outro), e
   terraform-exec só no `import --apply`, atrás da interface `Importer`.
 - `internal/pipeline/` — módulo Pipeline Doctor
+- `internal/netcheck/` — checagens de rede do `net check`. Só biblioteca
+  padrão; a parte de protocolo de banco e fila fala bytes à mão, sem driver.
 - `internal/azure/` — integrações com serviços Azure: o SDK for Go para Blob
   Storage e a API REST do Azure DevOps. Adapters finos atrás de interfaces
   (`azure.BlobLister`, `azure.VariableGroupLister`), para o domínio ser
@@ -150,6 +152,41 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
   anteriores do mesmo job e lista o que falhou sem log. `-o markdown` alimenta
   o template `pipelines/templates/heimdall-diagnose.yml`, que publica o
   diagnóstico no resumo da execução. Só testado com a API simulada.
+
+- `net check` — DNS, TCP, TLS, HTTP e o começo do protocolo de Postgres,
+  MySQL, SQL Server, Redis, RabbitMQ e Service Bus, em paralelo, a partir de
+  `checks` no perfil ou de `--check tipo=alvo`. DNS/TCP/TLS/HTTP verificados
+  contra alvos públicos reais, SQL Server contra o gateway do Azure SQL; os
+  demais bancos e filas só contra servidor simulado.
+
+## Sobre o `net check`
+- Nenhuma checagem autentica. O perfil não tem campo de usuário nem senha, e
+  a URL do http recusa userinfo e parâmetro de segredo. Provar "o serviço
+  certo responde nesta porta" não precisa de credencial; provar login
+  precisaria guardar segredo, e o arquivo de perfis não guarda.
+- Porta aberta não é serviço no ar: banco e fila só dão ok quando respondem ao
+  começo do protocolo (SSLRequest, cumprimento do MySQL, PRELOGIN, PING,
+  cabeçalho AMQP). Driver de banco não entra — traria login junto.
+- O TLS é verificado à mão depois de um handshake sem verificação, para um
+  certificado inválido ainda mostrar validade, emissor e o motivo. Cadeia e
+  nome são verificados separadamente, para aparecerem os dois problemas
+  quando há dois. A checagem `tls` aceita negociar TLS 1.0 de propósito: a
+  pergunta é o que o servidor fala, e TLS antigo vira aviso com nome.
+- Raiz desconhecida tem duas causas com correções opostas, e o AIA separa:
+  se baixar o intermediário pelo endereço que o certificado declara fecha a
+  cadeia, o servidor não envia o intermediário (corrige no servidor); se não
+  fecha, a raiz é que não é confiável (CA interna → `ca_file`). O download é
+  de certificado público e só serve ao diagnóstico — a checagem continua
+  reprovando, porque curl e Java não fazem esse download.
+- Autoassinado é detectado pela assinatura, não por `CheckSignatureFrom`: o
+  autoassinado típico de servidor é `CA:FALSE`, e aquela função exige CA
+  (verificado contra self-signed.badssl.com).
+- `ca_file` soma às raízes do sistema e recusa bloco PEM que não seja
+  certificado. Relativo ao arquivo de perfis.
+- O http não segue redirecionamento: health check que redireciona para login
+  "funciona" e não prova nada. Query de URL nunca vai para o relatório.
+- O relatório diz a máquina de origem: rede é relativa a onde se roda.
+- Códigos de saída: 2 alguma falha, 3 só aviso com `--fail-on-warn`.
 
 ## Sobre segredos em Variable Groups
 - Valor de variável só sai com `--show-values`, nunca por padrão: variável que

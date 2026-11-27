@@ -3,7 +3,7 @@
 [![CI](https://github.com/cadiguni/heimdall-devops-core/actions/workflows/ci.yml/badge.svg)](https://github.com/cadiguni/heimdall-devops-core/actions/workflows/ci.yml)
 
 CLI interna em Go para diagnóstico e correção de problemas de DevOps:
-Terraform, pipelines Azure DevOps e recursos Azure.
+Terraform, pipelines Azure DevOps, recursos Azure e conectividade de ambientes.
 
 O foco é o ciclo de investigação real: a pipeline quebrou, o log não diz o
 suficiente, e você precisa olhar o plano ou o state antes de agir. Os comandos
@@ -862,6 +862,116 @@ Também aponta as conexões que o Azure DevOps não considera prontas
 `parameters`, então `serviceprincipalid`, `tenantid` e companhia não chegam a
 entrar no programa.
 
+### `net check`
+
+Diagnóstico rápido de rede e ambientes: testa **em paralelo**, a partir da
+máquina onde roda, se um ambiente responde. Serve para "a aplicação subiu?",
+"o agente alcança o banco?", "o certificado vence quando?".
+
+```sh
+heimdall net check --profile cliente-prod
+heimdall net check --check tls=api.exemplo.com --check http=https://api.exemplo.com/health
+```
+
+```
+Perfil: cliente-prod
+Origem: agente-01 (6 checagens em paralelo)
+
+ok     dns         api.exemplo.com               18ms  20.1.2.3, 20.1.2.4
+ok     tls         api.exemplo.com:443          322ms  vence em 2027-03-07 (99 dias) · api.exemplo.com · emissor … · TLS 1.3
+ok     http        https://api.exemplo.com/health 524ms  HTTP 200 · certificado vence em 99 dias
+ok     postgres    db.exemplo.com:5432           41ms  Postgres respondeu; aceita TLS
+FALHA  tcp         10.0.0.5:3389               5001ms  sem resposta em 5s: firewall/NSG descartando o pacote, ou host fora do ar
+FALHA  dns         interno.exemplo.com            6ms  o nome "interno.exemplo.com" não resolve (DNS sem registro)
+
+Resumo: 4 ok, 0 aviso(s), 2 falha(s)
+```
+
+As checagens ficam num bloco `checks` do perfil — um perfil por cliente ou
+ambiente, no seu `.heimdall.yaml`:
+
+```yaml
+profiles:
+  cliente-prod:
+    checks:
+      - {type: dns,        target: api.exemplo.com}
+      - {type: tls,        target: api.exemplo.com, warn_days: 20}
+      - {type: http,       target: https://api.exemplo.com/health, expect_status: 200}
+      - {type: http,       target: http://site.exemplo.com, follow: true}
+      - {type: tls,        target: portal.interno, ca_file: ca-cliente.pem}
+      - {type: tcp,        target: 10.0.0.5:3389, name: rdp, timeout: 10s}
+      - {type: postgres,   target: db.exemplo.com}
+      - {type: sqlserver,  target: sql.exemplo.com}
+      - {type: mysql,      target: mysql.exemplo.com}
+      - {type: redis,      target: cache.exemplo.com:6380}
+      - {type: rabbitmq,   target: mq.exemplo.com}
+      - {type: servicebus, target: ns.servicebus.windows.net}
+```
+
+| Tipo | O que prova | Porta padrão |
+| --- | --- | --- |
+| `dns` | o nome resolve; aponta quando todos os IPs são privados (private endpoint, VPN) | — |
+| `tcp` | a porta aceita conexão | obrigatória |
+| `tls` | handshake, cadeia confiável, nome certo, dias até vencer — e, quando falha, por quê | 443 |
+| `http` | status e latência, como um curl; `follow: true` segue redirecionamentos (curl -L); avisa `http://` sem HTTPS e certificado vencendo | — |
+| `postgres` | Postgres responde (SSLRequest) e se aceita TLS | 5432 |
+| `mysql` | MySQL/MariaDB responde (cumprimento do servidor) e se recusa esta origem | 3306 |
+| `sqlserver` | SQL Server responde (PRELOGIN), versão e exigência de criptografia | 1433 |
+| `redis` | Redis responde a PING, e se exige senha | 6379 (6380 liga TLS) |
+| `rabbitmq` | AMQP 0-9-1 responde | 5672 (5671 liga TLS) |
+| `servicebus` | AMQP 1.0 sobre TLS responde (Service Bus, Event Hubs) | 5671 |
+
+**Por que o certificado falha.** O `tls` (e o `http` em HTTPS) não para em
+"não confiável": diz qual é o problema, e lista todos quando há mais de um.
+
+| Problema | O que significa |
+| --- | --- |
+| `missing-intermediate` | o servidor não envia o intermediário. Navegador abre (busca sozinho pelo AIA), mas curl, Java, .NET e agentes de pipeline falham. O heimdall baixa o intermediário pelo AIA só para confirmar o diagnóstico; a correção é configurar a cadeia completa (fullchain) no servidor |
+| `self-signed` | autoassinado |
+| `unknown-authority` | a raiz não é confiável nesta máquina: CA interna do cliente (use `ca_file`) ou raiz ausente |
+| `expired` / `expired-intermediate` | o certificado, ou um intermediário enviado pelo servidor, venceu |
+| `hostname-mismatch` | o certificado não vale para o nome acessado; mostra para quais vale |
+| `legacy-tls` | o servidor só negocia TLS 1.0/1.1 (aviso) |
+
+Porta que responde sem falar TLS (HTTP puro na 443) aparece como tal, e não
+como erro de handshake genérico. Com `-v`, cada checagem lista a cadeia como o
+servidor enviou, com emissor e validade de cada certificado:
+
+```
+FALHA  tls   portal.exemplo.com:443   812ms  cadeia incompleta: o servidor não envia o intermediário "R11" …
+       nomes do certificado: portal.exemplo.com
+       cadeia enviada pelo servidor (1):
+         0  portal.exemplo.com  ← emitido por R11  · vence 2027-01-10 (44 dias)
+         —  R11  ← FALTANDO no servidor (baixado pelo AIA só para o diagnóstico)
+```
+
+**CA interna de cliente.** `ca_file` aponta o certificado **público** da CA
+(PEM), relativo ao `.heimdall.yaml`; nas checagens avulsas, `--ca-file`. A CA
+é somada às raízes do sistema, não as substitui. Um arquivo com chave privada
+é recusado.
+
+**Porta aberta não é serviço no ar.** Um balanceador, um proxy ou outro
+serviço podem aceitar a conexão. As checagens de banco e fila falam o começo
+do protocolo e só dão ok quando o serviço certo responde.
+
+**Nenhuma checagem autentica**, e o perfil não aceita usuário nem senha — a
+decodificação estrita recusa um `password`. URL com usuário/senha ou com
+parâmetro de segredo (`code` de Function, `sig` de SAS, `token`…) também é
+recusada, e a query nunca aparece no relatório.
+
+**Recusado não é sem resposta.** "Conexão recusada" quer dizer que o host
+está lá e nada escuta na porta; "sem resposta" aponta firewall/NSG descartando
+o pacote. É a pista que mais encurta a investigação.
+
+**A origem importa.** O mesmo alvo responde do agente da pipeline e não do seu
+notebook. O relatório diz de qual máquina rodou; para testar a rede do agente,
+rode como passo da pipeline.
+
+Códigos de saída: **0** tudo ok (avisos não reprovam), **2** alguma falha,
+**3** só avisos com `--fail-on-warn`. `-o json` para outra ferramenta
+consumir, `--timeout` (padrão 5s, sobrescrevível por checagem) e `--parallel`
+(padrão 16).
+
 ## Desenvolvimento
 
 ```sh
@@ -898,6 +1008,7 @@ acusa todo arquivo como mal formatado.
 | `pipeline diagnose` | funcionando, 12 assinaturas cobrindo um corpus de 12 falhas reais. `--run`/`--url` e o template de pipeline só têm teste com a API simulada |
 | `pipeline variables` | verificado contra uma organização real de 63 grupos; aponta segredo não marcado |
 | `pipeline connections` | verificado contra 61 service connections reais; separa o que vence do que não vence |
+| `net check` | DNS, TCP, TLS e HTTP verificados contra alvos públicos reais, inclusive os casos de certificado do badssl.com (cadeia incompleta, autoassinado, raiz não confiável, vencido, nome errado, TLS 1.0). SQL Server verificado contra o gateway do Azure SQL; os demais bancos e filas só têm teste com servidor simulado |
 | `pipeline references` | verificado contra a organização real: 61 conexões, 67 Variable Groups; achou 9 grupos citando uma assinatura migrada |
 
 Quatro lacunas conhecidas:

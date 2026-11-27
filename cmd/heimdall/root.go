@@ -15,10 +15,10 @@ func newRootCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "heimdall",
-		Short: "Automação e diagnóstico de DevOps (Terraform, Azure DevOps, Azure)",
+		Short: "Automação e diagnóstico de DevOps (Terraform, Azure DevOps, Azure, rede)",
 		Long: `heimdall automatiza diagnóstico e correção de problemas de DevOps:
 drift e state de Terraform, pipelines e templates de Azure DevOps,
-Variable Groups e recursos Azure.
+Variable Groups, recursos Azure e conectividade de ambientes.
 
 Toda operação potencialmente destrutiva roda em dry-run por padrão.`,
 		Version: resolveVersion(),
@@ -35,6 +35,7 @@ Toda operação potencialmente destrutiva roda em dry-run por padrão.`,
 
 	cmd.AddCommand(newTerraformCmd(&gf))
 	cmd.AddCommand(newPipelineCmd(&gf))
+	cmd.AddCommand(newNetCmd(&gf))
 
 	return cmd
 }
