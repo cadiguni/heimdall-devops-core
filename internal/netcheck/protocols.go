@@ -91,7 +91,7 @@ func readErr(err error) string {
 	if isTimeout(err) {
 		return "a porta aceitou a conexão, mas o serviço não respondeu ao protocolo"
 	}
-	if err == io.EOF || err == io.ErrUnexpectedEOF {
+	if isConnClosed(err) {
 		return "a porta aceitou a conexão e fechou sem responder (outro serviço, ou proxy recusando)"
 	}
 	return describeErr(err, 0)

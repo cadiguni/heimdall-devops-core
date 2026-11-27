@@ -399,13 +399,13 @@ func describeErr(err error, timeout time.Duration) string {
 		return "a porta responde, mas não fala TLS (HTTP puro na porta do HTTPS, ou outro serviço)"
 	case strings.Contains(err.Error(), "protocol version not supported"):
 		return "o servidor só aceita TLS antigo (1.0/1.1), que clientes atuais recusam"
-	case errors.Is(err, syscall.ECONNREFUSED):
+	case errors.Is(err, syscall.ECONNREFUSED), isPlatformRefused(err):
 		return "conexão recusada: o host respondeu, mas nada escuta nessa porta"
-	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
+	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH), isPlatformUnreachable(err):
 		return "rede inalcançável a partir desta máquina (rota, VPN ou peering)"
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded), isTimeout(err):
 		return fmt.Sprintf("sem resposta em %s: firewall/NSG descartando o pacote, ou host fora do ar", timeout)
-	case errors.Is(err, io.EOF), errors.Is(err, syscall.ECONNRESET):
+	case isConnClosed(err):
 		return "o servidor fechou a conexão sem responder"
 	default:
 		return err.Error()
@@ -415,4 +415,13 @@ func describeErr(err error, timeout time.Duration) string {
 func isTimeout(err error) bool {
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
+}
+
+// isConnClosed reconhece o servidor que fechou a conexão sem responder: EOF
+// limpo, ou reset/abort quando ele fecha com dados nossos ainda não lidos —
+// que é o que o Windows reporta no lugar do EOF.
+func isConnClosed(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.ECONNABORTED) ||
+		isPlatformClosed(err)
 }

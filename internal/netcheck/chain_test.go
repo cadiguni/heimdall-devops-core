@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -191,7 +192,16 @@ func TestCadeiaNomeErradoEIntermediarioVencido(t *testing.T) {
 }
 
 func TestPortaQueNaoFalaTLS(t *testing.T) {
-	addr := servidor(t, nil, func(c net.Conn) { c.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n")) })
+	// Como um servidor HTTP de verdade: lê o pedido antes de responder e
+	// encerra só a escrita. Fechar com o ClientHello não lido manda RST, e no
+	// Windows o RST descarta a resposta antes de o cliente lê-la (visto no CI).
+	addr := servidor(t, nil, func(c net.Conn) {
+		c.Read(make([]byte, 4096))
+		c.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n"))
+		c.(*net.TCPConn).CloseWrite()
+		c.SetReadDeadline(time.Now().Add(time.Second))
+		io.Copy(io.Discard, c)
+	})
 	res := run(t, &Runner{}, core.Check{Type: "tls", Target: addr})[0]
 	if res.Status != StatusFail || !strings.Contains(res.Detail, "não fala TLS") {
 		t.Errorf("res = %+v", res)
