@@ -48,7 +48,7 @@ func (f *fakeTransport) Do(req *http.Request) (*http.Response, error) {
 func clientComFake(t *testing.T, transport *fakeTransport) *ContainerClient {
 	t.Helper()
 
-	const url = "https://stfake.blob.core.windows.net/nap"
+	const url = "https://stfake.blob.core.windows.net/time1"
 
 	client, err := container.NewClientWithNoCredential(url, &container.ClientOptions{
 		ClientOptions: azcore.ClientOptions{
@@ -66,7 +66,7 @@ func clientComFake(t *testing.T, transport *fakeTransport) *ContainerClient {
 
 func listaVazia(nextMarker string) string {
 	return `<?xml version="1.0" encoding="utf-8"?>
-<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="nap">
+<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="time1">
   <Blobs></Blobs>
   <NextMarker>` + nextMarker + `</NextMarker>
 </EnumerationResults>`
@@ -74,7 +74,7 @@ func listaVazia(nextMarker string) string {
 
 func listaCom(blobsXML string, nextMarker string) string {
 	return `<?xml version="1.0" encoding="utf-8"?>
-<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="nap">
+<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="time1">
   <Blobs>` + blobsXML + `</Blobs>
   <NextMarker>` + nextMarker + `</NextMarker>
 </EnumerationResults>`
@@ -227,7 +227,7 @@ func TestListBlobsIgnoraItemSemNome(t *testing.T) {
 // Resposta sem o bloco <Blobs> não pode derrubar a listagem.
 func TestListBlobsResponseSemSegmento(t *testing.T) {
 	semBlobs := `<?xml version="1.0" encoding="utf-8"?>
-<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="nap">
+<EnumerationResults ServiceEndpoint="https://stfake.blob.core.windows.net/" ContainerName="time1">
   <NextMarker></NextMarker>
 </EnumerationResults>`
 	transport := &fakeTransport{bodies: []string{semBlobs}}
@@ -254,7 +254,7 @@ func TestListBlobsPropagaErroDoServico(t *testing.T) {
 	}
 	// A mensagem precisa dizer contra qual container a leitura falhou: o 403 de
 	// role faltando é o erro mais provável em uso real.
-	if !strings.Contains(err.Error(), "stfake.blob.core.windows.net/nap") {
+	if !strings.Contains(err.Error(), "stfake.blob.core.windows.net/time1") {
 		t.Errorf("erro não identifica o container: %v", err)
 	}
 }
@@ -278,7 +278,7 @@ func TestDownloadBlob(t *testing.T) {
 	}
 
 	// O caminho do blob precisa ir na URL, não em query.
-	if path := transport.requests[0].URL.Path; path != "/nap/prod/app.tfstate" {
+	if path := transport.requests[0].URL.Path; path != "/time1/prod/app.tfstate" {
 		t.Errorf("path = %q", path)
 	}
 }

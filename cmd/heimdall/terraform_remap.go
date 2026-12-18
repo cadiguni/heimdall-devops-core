@@ -68,8 +68,8 @@ Exemplos:
 
   # pela aplicação e ambiente: a key sai do key_pattern do perfil
   # ({env}/{app}.tfstate por padrão) e a origem, do state
-  heimdall terraform states remap --profile nap --env dev \
-    --app webappdesenvolvimentoapi \
+  heimdall terraform states remap --profile time1 --env dev \
+    --app pedidosapi \
     --to 00000000-0000-0000-0000-000000000002
 
   # tudo explícito

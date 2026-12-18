@@ -7,7 +7,7 @@ import (
 )
 
 // subscriptionGUID acha o GUID de assinatura que o Azure DevOps coloca no nome
-// sugerido da conexão, ex.: "MPN - FULANO - (00000000-0000-0000-0000-000000000000)".
+// sugerido da conexão, ex.: "SUB - FULANO - (00000000-0000-0000-0000-000000000000)".
 var subscriptionGUID = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 // DuplicateGroup é um conjunto de conexões do mesmo tipo cujo nome aponta para
@@ -16,7 +16,7 @@ var subscriptionGUID = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{
 // É candidato, não veredito: duas conexões para a mesma assinatura podem
 // existir de propósito, com escopos ou permissões diferentes. O que os casos
 // reais mostraram foi outra coisa — pares que diferem só por grafia
-// ("Devios"/"Devops", "ACR MPN"/"ACR-MPN") —, e cada par desses é um segredo a
+// ("Devios"/"Devops", "ACR SUB"/"ACR-SUB") —, e cada par desses é um segredo a
 // mais para renovar.
 type DuplicateGroup struct {
 	Type         string   `json:"type"`

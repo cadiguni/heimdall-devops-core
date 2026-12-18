@@ -69,7 +69,7 @@ func TestNewContainerClientValidaParametros(t *testing.T) {
 }
 
 func TestContainerClientURL(t *testing.T) {
-	const url = "https://stfake.blob.core.windows.net/nap"
+	const url = "https://stfake.blob.core.windows.net/time1"
 
 	if got := (&ContainerClient{url: url}).URL(); got != url {
 		t.Errorf("URL() = %q, quero %q", got, url)

@@ -34,14 +34,14 @@ func TestReferencesValidaAntesDeIrAoAzure(t *testing.T) {
 func TestReferencesVarreRepositorioSemNuvem(t *testing.T) {
 	dir := t.TempDir()
 	escrever(t, filepath.Join(dir, "main.tf"),
-		"provider \"azurerm\" {\n  subscription_id = \"92dbecc2-c36d-4af2-887d-3681969e5850\"\n}\n")
+		"provider \"azurerm\" {\n  subscription_id = \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"\n}\n")
 	escrever(t, filepath.Join(dir, "README.md"),
-		"a assinatura 92dbecc2-c36d-4af2-887d-3681969e5850 aparece aqui também\n")
+		"a assinatura aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa aparece aqui também\n")
 	escrever(t, filepath.Join(dir, ".terraform", "modules", "x.tf"),
-		"subscription_id = \"92dbecc2-c36d-4af2-887d-3681969e5850\"\n")
+		"subscription_id = \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"\n")
 
 	out, err := runCLI(t, "", "pipeline", "references",
-		"--subscription", "92dbecc2-c36d-4af2-887d-3681969e5850",
+		"--subscription", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
 		"--skip-devops", "--chdir", dir)
 	if err != nil {
 		t.Fatalf("erro = %v", err)

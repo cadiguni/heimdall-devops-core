@@ -94,7 +94,7 @@ func splitIdentifier(name string) []string {
 			fecha()
 		case unicode.IsUpper(r):
 			// Maiúscula começa segmento novo, exceto dentro de uma sigla:
-			// em "GVdasaAPIKey" o corte certo é antes do "K" de Key.
+			// em "XYcorpAPIKey" o corte certo é antes do "K" de Key.
 			anteriorMinuscula := i > 0 && unicode.IsLower(runes[i-1])
 			proximaMinuscula := i+1 < len(runes) && unicode.IsLower(runes[i+1])
 			if anteriorMinuscula || (i > 0 && unicode.IsUpper(runes[i-1]) && proximaMinuscula) {

@@ -18,7 +18,7 @@ func TestDetectAnomalies(t *testing.T) {
 	}{
 		{
 			name:  "variável do Azure DevOps não substituída",
-			entry: StateEntry{Path: "dev/gvhublayoutfrontapi$(AliasAssinatura).tfstate", SizeBytes: 180},
+			entry: StateEntry{Path: "dev/layoutfrontapi$(NomeDaAssinatura).tfstate", SizeBytes: 180},
 			want:  []AnomalyKind{AnomalyUnexpandedVariable, AnomalyPossiblyEmpty},
 		},
 		{
@@ -28,7 +28,7 @@ func TestDetectAnomalies(t *testing.T) {
 		},
 		{
 			name:  "key= vazou para o caminho",
-			entry: StateEntry{Path: "key=dev/gvpay.tfstate", SizeBytes: 2500},
+			entry: StateEntry{Path: "key=dev/financeiro.tfstate", SizeBytes: 2500},
 			want:  []AnomalyKind{AnomalyBackendKeyPrefix},
 		},
 		{
@@ -97,7 +97,7 @@ func TestLimiteDeStateVazio(t *testing.T) {
 
 func TestListStatesPreencheAnomalias(t *testing.T) {
 	lister := &fakeLister{blobs: []azure.Blob{
-		{Name: "key=dev/gvpay.tfstate", SizeBytes: 2500},
+		{Name: "key=dev/financeiro.tfstate", SizeBytes: 2500},
 		{Name: "prod/app.tfstate", SizeBytes: 85565},
 	}}
 
@@ -107,7 +107,7 @@ func TestListStatesPreencheAnomalias(t *testing.T) {
 	if len(anomalos) != 1 {
 		t.Fatalf("anômalos = %d, quero 1: %+v", len(anomalos), anomalos)
 	}
-	if anomalos[0].Path != "key=dev/gvpay.tfstate" {
+	if anomalos[0].Path != "key=dev/financeiro.tfstate" {
 		t.Errorf("anômalo = %q", anomalos[0].Path)
 	}
 }

@@ -285,8 +285,8 @@ si entrar no heimdall:
   secretas. GET seguido de PUT apagaria os segredos do grupo, então o heimdall
   não escreve em library.
 - O `az pipelines variable-group variable update` **não** tem esse problema:
-  altera só a variável indicada e preserva as secretas. Isso é achado do Lucas,
-  de script bash dele em produção, não inferência minha — e é o caminho se um
+  altera só a variável indicada e preserva as secretas. Isso foi verificado em
+  script bash que roda em produção, não é inferência — e é o caminho se um
   dia houver escrita.
 - `data.subscriptionId` e `data.subscriptionName` da service connection são
   lidos; o resto do `data` não entra na struct. Mesmo critério do

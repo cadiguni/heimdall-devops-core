@@ -210,13 +210,13 @@ const (
 // diferem só por grafia, e um por um sufixo.
 func conexoesComDuplicata() []azure.ServiceEndpoint {
 	return []azure.ServiceEndpoint{
-		conexao("DeviosACR - MPN - FULANO - SB ("+assinaturaA+")", "dockerregistry", "ServicePrincipal", true),
-		conexao("DevopsACR - MPN - FULANO - SB ("+assinaturaA+")", "dockerregistry", "ServicePrincipal", true),
-		conexao("MPN - CICRANO - ("+assinaturaB+")", "azurerm", "ServicePrincipal", true),
+		conexao("DeviosACR - SUB - FULANO - SB ("+assinaturaA+")", "dockerregistry", "ServicePrincipal", true),
+		conexao("DevopsACR - SUB - FULANO - SB ("+assinaturaA+")", "dockerregistry", "ServicePrincipal", true),
+		conexao("SUB - CICRANO - ("+assinaturaB+")", "azurerm", "ServicePrincipal", true),
 		// GUID em maiúscula: o mesmo GUID, grafado diferente.
-		conexao("MPN - CICRANO - NAP ("+strings.ToUpper(assinaturaB)+")", "azurerm", "ServicePrincipal", true),
+		conexao("SUB - CICRANO - TIME1 ("+strings.ToUpper(assinaturaB)+")", "azurerm", "ServicePrincipal", true),
 		// Mesma assinatura do par ACR, mas outro tipo: não é duplicata.
-		conexao("MPN - FULANO - ("+assinaturaA+")", "azurerm", "ServicePrincipal", true),
+		conexao("SUB - FULANO - ("+assinaturaA+")", "azurerm", "ServicePrincipal", true),
 		// Sem GUID no nome: fica de fora, mesmo com nome parecido.
 		conexao("docker-hub", "dockerregistry", "UsernamePassword", true),
 		conexao("docker hub", "dockerregistry", "UsernamePassword", true),
@@ -235,12 +235,12 @@ func TestListConnectionsApontaDuplicatas(t *testing.T) {
 		t.Errorf("primeiro grupo = %+v", acr)
 	}
 
-	mpn := inv.Duplicates[1]
-	if mpn.Type != "azurerm" || mpn.Subscription != assinaturaB || len(mpn.Names) != 2 {
-		t.Errorf("segundo grupo = %+v", mpn)
+	grupoSub := inv.Duplicates[1]
+	if grupoSub.Type != "azurerm" || grupoSub.Subscription != assinaturaB || len(grupoSub.Names) != 2 {
+		t.Errorf("segundo grupo = %+v", grupoSub)
 	}
-	for _, name := range mpn.Names {
-		if strings.HasPrefix(name, "MPN - FULANO") {
+	for _, name := range grupoSub.Names {
+		if strings.HasPrefix(name, "SUB - FULANO") {
 			t.Errorf("conexão de outra assinatura entrou no grupo: %q", name)
 		}
 	}
@@ -260,7 +260,7 @@ func TestWriteConnectionsDuplicatas(t *testing.T) {
 	for _, want := range []string{
 		"Suspeitas de duplicata: mesmo tipo e mesma assinatura no nome (2)",
 		"dockerregistry, assinatura " + assinaturaA,
-		"DeviosACR - MPN - FULANO - SB",
+		"DeviosACR - SUB - FULANO - SB",
 		// Suspeita, não veredito: a saída precisa dizer que pode ser de propósito.
 		"Pode ser intencional",
 	} {

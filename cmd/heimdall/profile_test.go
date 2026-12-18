@@ -152,9 +152,9 @@ func TestListNaoExigeChave(t *testing.T) {
 
 const configComPadrao = `
 profiles:
-  nap:
+  time1:
     account: stterraform
-    container: nap
+    container: time1
     key: dev/padrao.tfstate
     key_pattern: "{env}/{app}api.tfstate"
 `
@@ -166,11 +166,11 @@ func TestAppEEnvMontamAChave(t *testing.T) {
 		queria string
 	}{
 		{"sem perfil usa o padrão",
-			targetOptions{account: "st", container: "nap", app: "webapp", env: "dev"},
+			targetOptions{account: "st", container: "time1", app: "webapp", env: "dev"},
 			"dev/webapp.tfstate"},
 		{"padrão do perfil vence a key do perfil",
-			targetOptions{profile: "nap", app: "pushweb", env: "hml"},
-			"hml/pushwebapi.tfstate"},
+			targetOptions{profile: "time1", app: "notificacoes", env: "hml"},
+			"hml/notificacoesapi.tfstate"},
 	}
 	for _, c := range casos {
 		t.Run(c.nome, func(t *testing.T) {

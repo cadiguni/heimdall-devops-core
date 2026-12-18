@@ -40,7 +40,7 @@ func lockMetadata(t *testing.T, jsonBody string) map[string]string {
 }
 
 const lockBody = `{"ID":"4a1e6bd4-2c7f-4a1b-9f3e-2b7c5d8e1a90",` +
-	`"Operation":"OperationTypePlan","Info":"","Who":"lucas@vm-build",` +
+	`"Operation":"OperationTypePlan","Info":"","Who":"dev@vm-build",` +
 	`"Version":"1.14.5","Created":"2026-09-10T11:00:00Z","Path":"time1/prod/app.tfstate"}`
 
 func listStates(t *testing.T, lister azure.BlobLister, opts ListStatesOptions) *StateInventory {
@@ -94,7 +94,7 @@ func TestListStatesLeLockInfo(t *testing.T) {
 	if s.LockInfo == nil {
 		t.Fatal("LockInfo = nil, quero os dados do lock")
 	}
-	if s.LockInfo.Who != "lucas@vm-build" {
+	if s.LockInfo.Who != "dev@vm-build" {
 		t.Errorf("Who = %q", s.LockInfo.Who)
 	}
 	if s.LockInfo.Operation != "OperationTypePlan" {

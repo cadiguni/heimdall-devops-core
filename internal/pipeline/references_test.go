@@ -6,23 +6,23 @@ import (
 	"testing"
 )
 
-const assinaturaAntiga = "92dbecc2-c36d-4af2-887d-3681969e5850"
-const assinaturaNova = "51852c54-7b67-46c5-a756-c53b4bcf0504"
+const assinaturaAntiga = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+const assinaturaNova = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 
 func pedidoReferencias() ReferenceRequest {
 	return ReferenceRequest{
 		Subscription: assinaturaAntiga,
 		Connections: []Connection{
-			{Name: "nap-dev", Type: "azurerm", SubscriptionID: assinaturaAntiga, SubscriptionName: "MPN - MPAULA"},
-			{Name: "nap-prd", Type: "azurerm", SubscriptionID: assinaturaNova},
+			{Name: "app-dev", Type: "azurerm", SubscriptionID: assinaturaAntiga, SubscriptionName: "SUB - BELTRANO"},
+			{Name: "app-prd", Type: "azurerm", SubscriptionID: assinaturaNova},
 			{Name: "docker-hub", Type: "dockerregistry"},
 		},
 		Groups: []VariableGroupDetail{
 			{
-				VariableGroupSummary: VariableGroupSummary{Name: "nap-dev", ID: 7},
+				VariableGroupSummary: VariableGroupSummary{Name: "app-dev", ID: 7},
 				Variables: []Variable{
 					{Name: "subscriptionId", Value: assinaturaAntiga},
-					{Name: "serviceConnection", Value: "nap-dev"},
+					{Name: "serviceConnection", Value: "app-dev"},
 					{Name: "regiao", Value: "eastus"},
 					{Name: "clientSecret", Secret: true},
 				},
@@ -57,10 +57,10 @@ func TestFindReferencesAchaConexaoPeloCampo(t *testing.T) {
 	if len(conexoes) != 1 {
 		t.Fatalf("conexões achadas = %+v", conexoes)
 	}
-	if conexoes[0].Where != "nap-dev" {
+	if conexoes[0].Where != "app-dev" {
 		t.Errorf("achou a conexão errada: %+v", conexoes[0])
 	}
-	if !strings.Contains(conexoes[0].Detail, "MPN - MPAULA") {
+	if !strings.Contains(conexoes[0].Detail, "SUB - BELTRANO") {
 		t.Errorf("o detalhe perdeu o nome da assinatura: %q", conexoes[0].Detail)
 	}
 }
@@ -94,7 +94,7 @@ func TestFindReferencesAchaVariavelPorValorEPorNome(t *testing.T) {
 		t.Fatalf("variáveis achadas = %+v", grupos)
 	}
 
-	ref := acharRef(grupos, "nap-dev", "subscriptionId")
+	ref := acharRef(grupos, "app-dev", "subscriptionId")
 	if ref == nil {
 		t.Fatalf("não achou a variável com a assinatura no valor: %+v", grupos)
 	}
@@ -105,12 +105,12 @@ func TestFindReferencesAchaVariavelPorValorEPorNome(t *testing.T) {
 
 func TestFindReferencesAchaPorNomeDeConexaoCom(t *testing.T) {
 	req := pedidoReferencias()
-	req.Names = []string{"nap-dev"}
+	req.Names = []string{"app-dev"}
 
 	r := FindReferences(req)
 
-	// A variável serviceConnection = "nap-dev" só aparece com --also.
-	if acharRef(r.FromSource(SourceVariableGroup), "nap-dev", "serviceConnection") == nil {
+	// A variável serviceConnection = "app-dev" só aparece com --also.
+	if acharRef(r.FromSource(SourceVariableGroup), "app-dev", "serviceConnection") == nil {
 		t.Errorf("--also não alcançou o nome da service connection: %+v", r.FromSource(SourceVariableGroup))
 	}
 }

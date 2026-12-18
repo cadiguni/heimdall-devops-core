@@ -8,8 +8,8 @@ import (
 	"github.com/cadiguni/heimdall-devops-core/internal/azure"
 )
 
-const subCoverage = "92dbecc2-c36d-4af2-887d-3681969e5850"
-const subOutra = "51852c54-7b67-46c5-a756-c53b4bcf0504"
+const subCoverage = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+const subOutra = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 
 func idDe(sub, grupo, resto string) string {
 	return "/subscriptions/" + sub + "/resourceGroups/" + grupo + resto
@@ -17,18 +17,18 @@ func idDe(sub, grupo, resto string) string {
 
 func gruposDaAssinatura() []azure.ResourceGroup {
 	return []azure.ResourceGroup{
-		{Name: "atena-dev-rg", Location: "eastus", Tags: map[string]string{"Setor": "NAP"}},
-		{Name: "rg-gvCert", Location: "eastus"},
-		{Name: "terraform", Location: "eastus", Tags: map[string]string{"Setor": "NAP"}},
+		{Name: "cadastro-dev-rg", Location: "eastus", Tags: map[string]string{"Setor": "TIME1"}},
+		{Name: "rg-certificados", Location: "eastus"},
+		{Name: "terraform", Location: "eastus", Tags: map[string]string{"Setor": "TIME1"}},
 	}
 }
 
 func trackingDeTeste() []StateTracking {
 	return []StateTracking{
-		TrackingOf("dev/atena-dev.tfstate", []StateResource{
-			{Address: "azurerm_resource_group.rg", Mode: "managed", ID: idDe(subCoverage, "atena-dev-rg", "")},
+		TrackingOf("dev/cadastro-dev.tfstate", []StateResource{
+			{Address: "azurerm_resource_group.rg", Mode: "managed", ID: idDe(subCoverage, "cadastro-dev-rg", "")},
 			{Address: "azurerm_linux_web_app.wa", Mode: "managed",
-				ID: idDe(subCoverage, "atena-dev-rg", "/providers/Microsoft.Web/sites/atena")},
+				ID: idDe(subCoverage, "cadastro-dev-rg", "/providers/Microsoft.Web/sites/cadastro")},
 		}),
 		TrackingOf("dev/outro.tfstate", []StateResource{
 			{Address: "azurerm_resource_group.rg", Mode: "managed", ID: idDe(subOutra, "fora-rg", "")},
@@ -45,10 +45,10 @@ func TestBuildCoverageSeparaComSemEAusente(t *testing.T) {
 	r := BuildCoverage(subCoverage, gruposDaAssinatura(), states)
 
 	comState := r.ByStatus(CoverageTracked)
-	if len(comState) != 1 || comState[0].ResourceGroup != "atena-dev-rg" {
+	if len(comState) != 1 || comState[0].ResourceGroup != "cadastro-dev-rg" {
 		t.Fatalf("com state = %+v", comState)
 	}
-	if len(comState[0].States) != 1 || comState[0].States[0] != "dev/atena-dev.tfstate" {
+	if len(comState[0].States) != 1 || comState[0].States[0] != "dev/cadastro-dev.tfstate" {
 		t.Errorf("states do grupo = %v", comState[0].States)
 	}
 
@@ -107,10 +107,10 @@ func TestTrackingOfIgnoraIDSemResourceGroup(t *testing.T) {
 func TestBuildCoverageMostraTodosOsStatesDoGrupo(t *testing.T) {
 	states := []StateTracking{
 		TrackingOf("dev/a.tfstate", []StateResource{
-			{Mode: "managed", ID: idDe(subCoverage, "atena-dev-rg", "")},
+			{Mode: "managed", ID: idDe(subCoverage, "cadastro-dev-rg", "")},
 		}),
 		TrackingOf("dev/b.tfstate", []StateResource{
-			{Mode: "managed", ID: idDe(subCoverage, "atena-dev-rg", "/providers/Microsoft.Web/sites/x")},
+			{Mode: "managed", ID: idDe(subCoverage, "cadastro-dev-rg", "/providers/Microsoft.Web/sites/x")},
 		}),
 	}
 
@@ -130,7 +130,7 @@ func TestBuildCoverageMostraTodosOsStatesDoGrupo(t *testing.T) {
 func TestBuildCoverageIgnoraCaixaNoNome(t *testing.T) {
 	states := []StateTracking{
 		TrackingOf("dev/a.tfstate", []StateResource{
-			{Mode: "managed", ID: idDe(subCoverage, "ATENA-DEV-RG", "")},
+			{Mode: "managed", ID: idDe(subCoverage, "CADASTRO-DEV-RG", "")},
 		}),
 	}
 
@@ -164,7 +164,7 @@ func TestWriteCoverageMostraAsTresSecoes(t *testing.T) {
 			{Mode: "managed", ID: idDe(subCoverage, "ja-foi-rg", "")},
 		}))
 	r := BuildCoverage(subCoverage, gruposDaAssinatura(), states)
-	r.Container = "https://st.blob.core.windows.net/nap"
+	r.Container = "https://st.blob.core.windows.net/time1"
 
 	var buf bytes.Buffer
 	if err := WriteCoverage(&buf, r, false); err != nil {
@@ -173,9 +173,9 @@ func TestWriteCoverageMostraAsTresSecoes(t *testing.T) {
 	saida := buf.String()
 
 	for _, querido := range []string{
-		subCoverage, "nap",
-		"Com state (1)", "atena-dev.tfstate",
-		"Sem state neste container (2)", "rg-gvCert",
+		subCoverage, "time1",
+		"Com state (1)", "cadastro-dev.tfstate",
+		"Sem state neste container (2)", "rg-certificados",
 		"State rastreia resource group que não está na assinatura (1)", "ja-foi-rg",
 		"states remap",
 	} {
@@ -202,10 +202,10 @@ func TestWriteCoverageTagsSoComAFlag(t *testing.T) {
 		t.Fatalf("WriteCoverage: %v", err)
 	}
 
-	if strings.Contains(semFlag.String(), "Setor=NAP") {
+	if strings.Contains(semFlag.String(), "Setor=TIME1") {
 		t.Errorf("tags apareceram sem a flag:\n%s", semFlag.String())
 	}
-	if !strings.Contains(comFlag.String(), "Setor=NAP") {
+	if !strings.Contains(comFlag.String(), "Setor=TIME1") {
 		t.Errorf("tags não apareceram com a flag:\n%s", comFlag.String())
 	}
 	if !strings.Contains(comFlag.String(), "sem tags") {

@@ -33,7 +33,7 @@ func TestWriteStatesReportListaEDetalhaLock(t *testing.T) {
 				LastModified: criado, SizeBytes: 120000, Lock: LockStateLocked,
 				LockInfo: &LockInfo{
 					ID: "4a1e6bd4", Operation: "OperationTypePlan",
-					Who: "lucas@vm-build", Created: &criado,
+					Who: "dev@vm-build", Created: &criado,
 				},
 			},
 		},
@@ -49,7 +49,7 @@ func TestWriteStatesReportListaEDetalhaLock(t *testing.T) {
 		"TRAVADO",
 		"States travados (1)",
 		"OperationTypePlan",
-		"lucas@vm-build",
+		"dev@vm-build",
 		"há 3h12min",
 		"id 4a1e6bd4",
 	} {

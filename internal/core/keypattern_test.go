@@ -9,8 +9,8 @@ func TestBuildKey(t *testing.T) {
 	casos := []struct {
 		nome, pattern, app, env, queria string
 	}{
-		{"padrão", "", "webappdesenvolvimentoapi", "dev", "dev/webappdesenvolvimentoapi.tfstate"},
-		{"padrão do perfil", "{env}/{app}api.tfstate", "pushweb", "hml", "hml/pushwebapi.tfstate"},
+		{"padrão", "", "pedidosapi", "dev", "dev/pedidosapi.tfstate"},
+		{"padrão do perfil", "{env}/{app}api.tfstate", "notificacoes", "hml", "hml/notificacoesapi.tfstate"},
 		{"sem ambiente", "{app}.tfstate", "app", "", "app.tfstate"},
 		{"app repetida", "{app}/{env}/{app}.tfstate", "a", "prod", "a/prod/a.tfstate"},
 	}

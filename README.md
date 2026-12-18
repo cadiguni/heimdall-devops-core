@@ -96,14 +96,14 @@ e a chave é montada pelo `key_pattern` do perfil:
 
 ```yaml
 profiles:
-  nap:
-    account: gvdasaterraformstate
-    container: nap
+  time1:
+    account: stterraform
+    container: time1
     key_pattern: "{env}/{app}.tfstate"   # este já é o padrão quando omitido
 ```
 
 ```sh
-heimdall terraform state rm azurerm_resource_group.rg --profile nap --env dev --app minhaapi
+heimdall terraform state rm azurerm_resource_group.rg --profile time1 --env dev --app minhaapi
 # opera em dev/minhaapi.tfstate
 ```
 
@@ -215,7 +215,7 @@ dev       dev/app.tfstate      2026-09-10 11:00  4.0 KB    livre
 prod      prod/app.tfstate     2026-09-10 11:00  117.2 KB  TRAVADO
 
 States travados (1)
-  prod/app.tfstate — OperationTypePlan, por lucas@vm-build, há 3h12min, id 4a1e6bd4
+  prod/app.tfstate — OperationTypePlan, por dev@vm-build, há 3h12min, id 4a1e6bd4
 ```
 
 O ambiente vem do primeiro segmento do caminho, seguindo a convenção de uma
@@ -251,15 +251,15 @@ heimdall terraform states show prod/app.tfstate --account stterraform --containe
 ```
 
 ```
-State      finops/finopsplatform.tfstate
+State      plataforma/plataforma.tfstate
 Terraform  v1.9.3
 Serial     147
 Recursos   27 gerenciados, 1 data sources
 Outputs    cosmos_endpoint, function_app_name, servicebus_connection_string
 
 ENDEREÇO                                       PROVIDER
-azurerm_cosmosdb_account.finops                registry.terraform.io/hashicorp/azurerm
-azurerm_linux_function_app.finops              registry.terraform.io/hashicorp/azurerm
+azurerm_cosmosdb_account.plataforma            registry.terraform.io/hashicorp/azurerm
+azurerm_linux_function_app.plataforma          registry.terraform.io/hashicorp/azurerm
 ```
 
 Endereços vêm remontados como o Terraform os escreve, incluindo prefixo de
@@ -296,7 +296,7 @@ heimdall terraform state mv azurerm_storage_account.stg module.app.azurerm_stora
 
 ```
 Verificações
-  [ok  ] state existe: finops/finopsplatform.tfstate, 85565 bytes
+  [ok  ] state existe: plataforma/plataforma.tfstate, 85565 bytes
   [ok  ] state destravado: sem lease ativo
   [ok  ] endereço existe: azurerm_cosmosdb_sql_container.audit_logs está no state
 
@@ -329,31 +329,31 @@ state, que carrega a assinatura e o resource group.
 
 ```sh
 heimdall terraform states coverage \
-  --subscription 92dbecc2-c36d-4af2-887d-3681969e5850 \
-  --account gvdasaterraformstate --container nap --tags
+  --subscription aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa \
+  --account stterraform --container time1 --tags
 ```
 
 ```
 Alvo
-  assinatura  92dbecc2-c36d-4af2-887d-3681969e5850
-  container   https://gvdasaterraformstate.blob.core.windows.net/nap
+  assinatura  aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+  container   https://stterraform.blob.core.windows.net/time1
   varridos    16 resource groups, 61 states
 
 Com state (5)
-  atena-dev-rg                dev/atena-dev.tfstate
-  gvpushweb-dev-rg            dev/gvpushwebapi.tfstate
-  GVtopicManager-dev-rg       dev/GVtopicManagerapi.tfstate
-  telemetriagvcollege-dev-rg  dev/telemetriagvcollegeapi.tfstate
-  telemetriagvcollege-hml-rg  hml/telemetriagvcollegeapi.tfstate
+  cadastro-dev-rg      dev/cadastro-dev.tfstate
+  notificacoes-dev-rg  dev/notificacoesapi.tfstate
+  filas-dev-rg         dev/filasapi.tfstate
+  telemetria-dev-rg    dev/telemetriaapi.tfstate
+  telemetria-hml-rg    hml/telemetriaapi.tfstate
 
 Sem state neste container (11)
-  ACR-RGRIEBLER-rg         eastus  Responsável=epravtz@gvdasa.com.br Setor=NAP
-  fichascompl-dev-rg       eastus  Responsável=aubatuba@gvdasa.com.br Setor=Area 87
+  acr-time1-rg       eastus  Responsável=pessoa1@exemplo.com Setor=Time1
+  relatorios-dev-rg  eastus  Responsável=pessoa2@exemplo.com Setor=Time2
   ...
 
 State rastreia resource group que não está na assinatura (2)
-  testproject-dev-rg            dev/testprojectapi.tfstate
-  webappdesenvolvimento-dev-rg  dev/webappdesenvolvimentoapi.tfstate
+  estoque-dev-rg  dev/estoqueapi.tfstate
+  pedidos-dev-rg  dev/pedidosapi.tfstate
 ```
 
 | Seção | O que significa |
@@ -381,7 +381,7 @@ de dados). São permissões diferentes, e o comando diz qual faltou.
 ### `terraform states remap`
 
 Depois de mover recursos de uma assinatura para outra — no portal, pela CLI, ou
-por um portal próprio de FinOps —, o state continua com os ids antigos. O
+por um portal interno —, o state continua com os ids antigos. O
 Terraform não acha os recursos, quer criar de novo, e o apply morre com
 `a resource with the ID ... already exists`.
 
@@ -392,9 +392,9 @@ JSON do state.
 O uso mais curto é pelo container, ambiente e aplicação, mais a assinatura nova:
 
 ```sh
-heimdall terraform states remap --profile nap --env dev \
-  --app webappdesenvolvimentoapi \
-  --to 51852c54-0000-0000-0000-000000000000
+heimdall terraform states remap --profile time1 --env dev \
+  --app pedidosapi \
+  --to bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
 ```
 
 **Sem `--from`, a origem sai do próprio state**: é a única assinatura, além da
@@ -407,33 +407,33 @@ A forma completa continua valendo:
 
 ```sh
 heimdall terraform states remap \
-  --from 92dbecc2-c36d-4af2-887d-3681969e5850 \
-  --to   7c1e0b4a-0000-0000-0000-000000000000 \
-  --rg webappdesenvolvimento-dev-rg \
-  --account gvdasaterraformstate --container nap \
-  --key dev/webappdesenvolvimentoapi.tfstate \
+  --from aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa \
+  --to   bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb \
+  --rg pedidos-dev-rg \
+  --account stterraform --container time1 \
+  --key dev/pedidosapi.tfstate \
   --chdir ../modulo-webapp
 ```
 
 ```
 Alvo
   operação   remapear assinatura no state
-  container  https://gvdasaterraformstate.blob.core.windows.net/nap
-  state      dev/webappdesenvolvimentoapi.tfstate
+  container  https://stterraform.blob.core.windows.net/time1
+  state      dev/pedidosapi.tfstate
   ambiente   dev
-  de         92dbecc2-c36d-4af2-887d-3681969e5850
-  para       7c1e0b4a-0000-0000-0000-000000000000
+  de         aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+  para       bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb
 
 Verificações
-  [!   ] backend fora do escopo: confirme que o storage account gvdasaterraformstate NÃO está na assinatura 92dbecc2-...
-  [ok  ] state existe: dev/webappdesenvolvimentoapi.tfstate, 11202 bytes
+  [!   ] backend fora do escopo: confirme que o storage account stterraform NÃO está na assinatura aaaaaaaa-...
+  [ok  ] state existe: dev/pedidosapi.tfstate, 11202 bytes
   [ok  ] state destravado: sem lease ativo
   [ok  ] recursos a remapear: 3 de 3
 
 Serão remapeados (3)
   azurerm_resource_group.rg[0]
-    de   /subscriptions/92dbecc2-.../resourceGroups/webappdesenvolvimento-dev-rg
-    para /subscriptions/7c1e0b4a-.../resourceGroups/webappdesenvolvimento-dev-rg
+    de   /subscriptions/aaaaaaaa-.../resourceGroups/pedidos-dev-rg
+    para /subscriptions/bbbbbbbb-.../resourceGroups/pedidos-dev-rg
   ...
 
 Dry-run: nada foi executado.
@@ -768,8 +768,8 @@ mas que não estão marcadas como secretas:
 
 ```
 21 variável(is) com nome de segredo sem estarem marcadas como secretas, em 13 grupo(s):
-  docker-gvdasa (2)
-  GVPushweb-Api-dev-GVdasa (3)
+  docker-registry (2)
+  Notificacoes-Api-dev (3)
   ...
 ```
 
@@ -809,19 +809,19 @@ três lugares:
 
 ```sh
 heimdall pipeline references \
-  --subscription 92dbecc2-c36d-4af2-887d-3681969e5850 \
-  --org gvdasa --project NAP --chdir ../modulo
+  --subscription aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa \
+  --org minhaorg --project MeuProjeto --chdir ../modulo
 ```
 
 ```
 Alvo
-  assinatura  92dbecc2-c36d-4af2-887d-3681969e5850
-  projeto     https://dev.azure.com/gvdasa/NAP
+  assinatura  aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+  projeto     https://dev.azure.com/minhaorg/MeuProjeto
   varridos    61 service connections, 67 Variable Groups, 0 arquivos
 
 Variable Groups (library) (9)
-  GVhub-Orquestrador-dev-GVdasa         ServiceConnection  o valor cita a assinatura
-  WebAppDesenvolvimento-Api-dev-GVdasa  ServiceConnection  o valor cita a assinatura
+  Orquestrador-dev  ServiceConnection  o valor cita a assinatura
+  Pedidos-Api-dev   ServiceConnection  o valor cita a assinatura
   ...
 
 Não verificáveis: variáveis secretas (38)
@@ -1065,7 +1065,7 @@ Quatro lacunas conhecidas:
 - O catálogo de assinaturas não cobre **state lock preso**. Não há nenhum caso
   desses no corpus, e escrever a assinatura sem um log real seria chute.
 - O `states remap --apply` ainda não rodou contra um move de verdade. O plano
-  foi verificado contra um caso real: `dev/webappdesenvolvimentoapi.tfstate`
+  foi verificado contra um caso real: um state que
   aponta para uma assinatura que já não tem o resource group, e os três ids
   novos que o comando monta existem todos na assinatura de destino. Falta a
   execução, que precisa do diretório do módulo inicializado contra o backend.

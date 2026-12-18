@@ -32,12 +32,12 @@ código. Valem mais do que qualquer item abaixo.
 - **21 variáveis com nome de segredo sem marcação de secreta**, em 13 grupos —
   entre elas PATs do Docker, connection string de Cosmos DB e chaves privadas.
   Marcar como secreta é ação de portal; o `variables show` diz quais são.
-- **3 states com `key=` no caminho** (`key=dev/gvpay.tfstate` e companhia). São
+- **3 states com `key=` no caminho** (`key=dev/financeiro.tfstate` e companhia). São
   states órfãos com recurso dentro. O caminho é `states show` para ver o que
   têm, depois `import` ou `state mv` para o state certo.
 - **7 states suspeitos de estarem vazios**, confirmáveis um a um com
   `states show`. O `prod/redis.tfstate` já foi confirmado vazio.
-- **1 state com `$(AliasAssinaturaParaTFState)` no nome** — variável da pipeline
+- **1 state com `$(NomeDaAssinatura)` no nome** — variável da pipeline
   que não resolveu.
 - **51 das 61 service connections dependem de client secret** (`ServicePrincipal`),
   e só uma usa federação de identidade de carga de trabalho. Cada migração para
@@ -56,10 +56,9 @@ estiver, o template passa a rodar num job separado com `dependsOn` e
 
 ### `states coverage` em vários containers de uma vez
 **Achado real, 2026-10-13, e o mais forte da lista: a falta disso já produziu
-uma conclusão errada.** O `coverage` do container `nap` apontou 11 resource
+uma conclusão errada.** O `coverage` do container `time1` apontou 11 resource
 groups "sem state". Varrendo os outros 7 containers da mesma conta à mão, 5
-deles (`fichascompl-dev-rg`, `fichascomplcomp-dev`/`hml`, `fichascomplfront-dev`/`hml`)
-têm state em `area87`. A ressalva impressa salvou a leitura, mas depender de
+deles têm state em outro container.  A ressalva impressa salvou a leitura, mas depender de
 quem lê fazer um laço de shell é o que precisa acabar.
 
 Desenho: `--container` aceitando vários, ou `--all-containers` listando os
@@ -67,15 +66,14 @@ containers da conta. A listagem de containers é plano de dados do Storage, a
 mesma permissão que o comando já pede. Cada container continua sendo varrido
 como hoje; o que muda é o relatório dizer EM QUAL container está o state.
 
-Efeito colateral útil, do mesmo laço à mão: o container `servicosbase` tem 5
-states rastreando resource groups que não estão mais na assinatura
-(`certificados-dev-rg`, `gvcollegepro-dev`/`hml-rg`, `gvhuborquestrador-dev`/`hml-rg`).
-Dois deles batem com os Variable Groups que o `references` achou.
+Efeito colateral útil, do mesmo laço à mão: um terceiro container tem 5
+states rastreando resource groups que não estão mais na assinatura. Dois deles
+batem com os Variable Groups que o `references` achou.
 
 ### Rodar o `remap --apply` contra um move de verdade
 **Dívida de verificação, não de código.** O plano já foi conferido contra um
-move real (`webappdesenvolvimento-dev-rg`, de `92dbecc2` para `51852c54`, com os
-três ids novos existindo no destino). Falta a execução, que precisa do
+move real (um resource group entre duas assinaturas, com os três ids novos
+existindo no destino). Falta a execução, que precisa do
 repositório do módulo clonado e com `terraform init` feito. Enquanto não rodar,
 o `--apply` tem só teste com runner falso — e está escrito assim no README.
 
@@ -100,10 +98,12 @@ só funciona para administrador vale menos que o que já existe.
 **Veio de achado real.** Na listagem de 61 conexões aparecem pares que apontam
 para a mesma assinatura e diferem só por grafia:
 
-- `ACR MPN-EDAPPER-NAP(...)` e `ACR-MPN-EDAPPER-NAP(...)`
-- `DeviosACR - MPN - IBARTMANN - SB (...)` e `DevopsACR - MPN - IBARTMANN - SB (...)`
+- `ACR SUB-FULANO-TIME1(...)` e `ACR-SUB-FULANO-TIME1(...)`
+- `DeviosACR - SUB - CICRANO - SB (...)` e `DevopsACR - SUB - CICRANO - SB (...)`
   — o primeiro é "Devios", erro de digitação de "Devops"
-- `MPN - AMACIEL - (...)` e `MPN - AMACIEL - NAP (...)`
+- `SUB - BELTRANO - (...)` e `SUB - BELTRANO - TIME1 (...)`
+
+(Nomes trocados; a forma das diferenças é a do caso real.)
 
 Mesma ideia da detecção de irregularidade nos states: agrupar por GUID de
 assinatura no nome e apontar os candidatos a duplicata. Barato, e cada par
@@ -161,7 +161,7 @@ escrita, então precisa de `--apply` ou similar.
 
 ### Checar o backend antes de rodar
 Validar o `-backend-config` do YAML e dos tfvars contra a convenção de nomes.
-Os 3 states com `key=` no caminho e o `$(AliasAssinaturaParaTFState)` não
+Os 3 states com `key=` no caminho e o `$(NomeDaAssinatura)` não
 resolvido foram achados pelo `states list` depois do estrago. Pegos antes, nem
 teriam virado state.
 
@@ -191,7 +191,7 @@ heimdall está nas perguntas que essas ferramentas não respondem.
 **Veio de uso real**: mover recursos de assinatura é rotina, e o state é
 corrigido à mão depois. O `remap` já fazia a correção. Esta leva tira a
 digitação: `--app`/`--env` montam a chave pelo `key_pattern` e o `--from` sai
-do state, então basta `--profile nap --env dev --app X --to <guid>`. O que
+do state, então basta `--profile time1 --env dev --app X --to <guid>`. O que
 segue é o resto, em ordem de prioridade.
 
 ### Rodar o remap no próximo move real
@@ -249,9 +249,9 @@ qualquer desenho. O `moved {}` não serve: muda endereço, não id.
 
 ### O move em si, entre assinaturas
 O `states remap` já entregou a parte do state: dado que o move aconteceu (hoje
-pelo portal de FinOps), ele troca a assinatura nos ids. Falta o move em si — o
+por um portal interno), ele troca a assinatura nos ids. Falta o move em si — o
 `validateMoveResources` do Azure como primeiro passo, e acompanhar a operação
-assíncrona até o fim. Só vale construir se o portal de FinOps deixar de ser o
+assíncrona até o fim. Só vale construir se o portal interno deixar de ser o
 lugar onde o move acontece.
 
 Uma parte vale mesmo com o move no portal: um `move plan` só de leitura, antes
@@ -260,9 +260,9 @@ os states, Variable Groups e service connections que serão afetados. É a lista
 de pós-move, só que antes.
 
 **O que está pendente de verificação, e é mais urgente que construir:** o
-`remap --apply`. O plano já foi conferido contra um move real — o
-`webappdesenvolvimento-dev-rg`, que saiu da assinatura `92dbecc2` e está na
-`51852c54`, com os três ids novos existindo lá. Falta rodar a execução a partir
+`remap --apply`. O plano já foi conferido contra um move real — um
+resource group que mudou de assinatura, com os três ids novos existindo no
+destino. Falta rodar a execução a partir
 do diretório do módulo.
 
 ### Assinatura de state lock preso
@@ -314,12 +314,9 @@ provadas:
 
 ## Usar antes de construir — achado do `pipeline references`
 
-**Achado real, 2026-10-13.** Nove Variable Groups do projeto NAP apontam para
-uma service connection chamada `MPN - RGRIEBLER - NAP (92dbecc2-...)`, e
-nenhuma das 61 service connections do projeto aponta para essa assinatura. Os
-grupos: GVhub-Orquestrador dev e prod, GVmodeloExemplo-Frontend-app-dev,
-GVPushweb-Api-dev, GVtopicManager-Api-dev, TelemetriaGVcollege-Api dev e hml,
-TestProject-Api-dev e WebAppDesenvolvimento-Api-dev.
+**Achado real, 2026-10-13.** Nove Variable Groups do projeto apontam para uma
+service connection que cita uma assinatura para a qual nenhuma das 61 service
+connections do projeto aponta. A lista sai do próprio `pipeline references`.
 
 Não dá para dizer pelo heimdall por que a conexão não está lá — outro projeto,
 apagada, ou fora desta listagem. É decisão, não código: ou a conexão volta, ou
@@ -329,33 +326,20 @@ os nove grupos passam a apontar para outra. Vale mais que qualquer item abaixo.
 A API de atualização é `PUT` que substitui o mapa de variáveis, e a leitura
 devolve `null` nas secretas — GET + PUT apagaria segredo. O caminho viável é o
 `az pipelines variable-group variable update`, que altera só a variável
-indicada e preserva as secretas (achado do Lucas, de script dele em produção).
+indicada e preserva as secretas (verificado em script que roda em produção).
 Só vale construir se trocar valor em muitos grupos virar rotina; hoje o
 `references` aponta e a alteração é manual, de propósito.
 
 ## Usar antes de construir — achado do `states coverage`
 
-**Achado real, 2026-10-13.** Na assinatura `92dbecc2` (MPN - RGRIEBLER), dos 16
-resource groups, **5 têm state** no container `nap` e **11 não têm**. Os sem
-state, com o responsável que a tag declara:
+**Achado real, 2026-10-13.** Numa assinatura com 16 resource groups, **5 têm
+state** no container varrido e **11 não têm**. Todos os 11 têm as tags de
+responsável e setor preenchidas, então a fila de quem procurar sai do próprio
+`coverage --tags`.
 
-| Resource group | Responsável (tag) |
-| --- | --- |
-| ACR-RGRIEBLER-rg | epravtz@gvdasa.com.br |
-| fichascompl-dev-rg | aubatuba@gvdasa.com.br |
-| fichascomplcomp-dev-rg / -hml-rg | lvargas@gvdasa.com.br |
-| fichascomplfront-dev-rg / -hml-rg | lvargas@gvdasa.com.br |
-| filtroservicebus-dev-rg | aubatuba@gvdasa.com.br |
-| gvlog-dev-rg | aubatuba@gvdasa.com.br |
-| painelfront-hml-rg | tbauer@gvdasa.com.br |
-| rg-gvCert | Marcelo Dalpiaz |
-| terraform | cfrancisco@gvdasa.com.br |
-
-Antes de ler como "11 feitos à mão": o comando só enxerga o container `nap` da
-conta `gvdasaterraformstate`. Se algum desses tem state em outro backend, não é
+Antes de ler como "11 feitos à mão": o comando só enxerga o container varrido. Se algum desses tem state em outro backend, não é
 feito à mão — é invisível para esta varredura. **A decisão é confirmar isso
 antes de agir**, e aí o que sobrar é a fila de importação.
 
-Dois states rastreiam resource group que não está mais na assinatura:
-`dev/testprojectapi.tfstate` e `dev/webappdesenvolvimentoapi.tfstate`. O segundo
-é o move já conhecido; o primeiro é o mesmo caso ou um RG apagado.
+Dois states rastreiam resource group que não está mais na assinatura. Um é o
+move já conhecido; o outro é o mesmo caso ou um RG apagado.

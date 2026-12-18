@@ -22,7 +22,7 @@ type AnomalyKind string
 
 const (
 	// AnomalyUnexpandedVariable: o nome do blob tem uma variável que não foi
-	// substituída, ex.: "app$(AliasAssinatura).tfstate". Significa um
+	// substituída, ex.: "app$(NomeDaAssinatura).tfstate". Significa um
 	// 'terraform init' que criou state órfão em vez de usar o certo.
 	AnomalyUnexpandedVariable AnomalyKind = "unexpanded-variable"
 

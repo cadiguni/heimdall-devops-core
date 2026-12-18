@@ -72,7 +72,7 @@ func TestSplitIdentifier(t *testing.T) {
 		"storage-AccessKey": {"storage", "access", "key"},
 		"pathPrefix":        {"path", "prefix"},
 		"ARM_CLIENT_SECRET": {"arm", "client", "secret"},
-		"GVdasaAPIKey":      {"g", "vdasa", "api", "key"},
+		"XYcorpAPIKey":      {"x", "ycorp", "api", "key"},
 		"simples":           {"simples"},
 	}
 

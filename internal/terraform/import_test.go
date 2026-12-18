@@ -180,7 +180,7 @@ func TestPreflightImportBloqueiaStateTravado(t *testing.T) {
 			detail = c.Detail
 		}
 	}
-	if !strings.Contains(detail, "lucas@vm-build") {
+	if !strings.Contains(detail, "dev@vm-build") {
 		t.Errorf("detalhe não diz quem travou: %q", detail)
 	}
 }

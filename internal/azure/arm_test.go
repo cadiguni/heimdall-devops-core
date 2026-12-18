@@ -11,7 +11,7 @@ func clienteARMFake(t *testing.T, transport *fakeTransport) *ARMClient {
 	t.Helper()
 
 	return &ARMClient{
-		subscription: "92dbecc2-c36d-4af2-887d-3681969e5850",
+		subscription: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
 		baseURL:      "https://management.azure.com",
 		httpClient:   &http.Client{Transport: transportAdapter{transport}},
 		token: func(context.Context) (string, error) {
@@ -22,8 +22,8 @@ func clienteARMFake(t *testing.T, transport *fakeTransport) *ARMClient {
 
 func TestListResourceGroups(t *testing.T) {
 	const resposta = `{"value":[
-      {"name":"atena-dev-rg","location":"eastus","tags":{"Setor":"NAP","Responsável":"a@b.com"}},
-      {"name":"rg-gvCert","location":"eastus"}
+      {"name":"cadastro-dev-rg","location":"eastus","tags":{"Setor":"TIME1","Responsável":"a@b.com"}},
+      {"name":"rg-certificados","location":"eastus"}
     ]}`
 
 	transport := &fakeTransport{bodies: []string{resposta}}
@@ -35,10 +35,10 @@ func TestListResourceGroups(t *testing.T) {
 	if len(grupos) != 2 {
 		t.Fatalf("grupos = %+v", grupos)
 	}
-	if grupos[0].Name != "atena-dev-rg" || grupos[0].Location != "eastus" {
+	if grupos[0].Name != "cadastro-dev-rg" || grupos[0].Location != "eastus" {
 		t.Errorf("grupo = %+v", grupos[0])
 	}
-	if grupos[0].Tags["Setor"] != "NAP" {
+	if grupos[0].Tags["Setor"] != "TIME1" {
 		t.Errorf("tags = %v", grupos[0].Tags)
 	}
 	if len(grupos[1].Tags) != 0 {
