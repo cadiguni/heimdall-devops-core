@@ -87,6 +87,31 @@ heimdall terraform states show hml/api.tfstate --profile time1-dev
 **A flag sempre vence o perfil**, que preenche só o que ficou em branco — dá
 para apontar um perfil e trocar apenas a chave do state na linha de comando.
 
+### Chamar pelo nome da aplicação: `--app` e `--env`
+
+Os states seguem uma convenção: um container por time, uma pasta por ambiente,
+um arquivo por aplicação. Em vez de escrever a `--key`, os comandos que operam
+num state (`import`, `state rm`/`mv`, `states remap`) aceitam `--app` e `--env`,
+e a chave é montada pelo `key_pattern` do perfil:
+
+```yaml
+profiles:
+  nap:
+    account: gvdasaterraformstate
+    container: nap
+    key_pattern: "{env}/{app}.tfstate"   # este já é o padrão quando omitido
+```
+
+```sh
+heimdall terraform state rm azurerm_resource_group.rg --profile nap --env dev --app minhaapi
+# opera em dev/minhaapi.tfstate
+```
+
+Só `{app}` e `{env}` são aceitos, e nome com barra, `..` ou espaço é recusado:
+um engano ali apontaria para outro state. `--key` e `--app` juntos também são
+recusados, em vez de um vencer o outro em silêncio. A chave montada aparece no
+cabeçalho do comando, como sempre.
+
 O arquivo é procurado no diretório atual e depois no home, ou no caminho de
 `--config`. **Sem `--profile` ele nem é lido**: quem passa tudo por flag não
 deve ser afetado por um arquivo quebrado no diretório.
@@ -363,6 +388,22 @@ Terraform não acha os recursos, quer criar de novo, e o apply morre com
 Este comando acerta o state. Para cada recurso cujo id tem a assinatura de
 origem, faz `state rm` seguido de `import` com o id novo — nunca editando o
 JSON do state.
+
+O uso mais curto é pelo container, ambiente e aplicação, mais a assinatura nova:
+
+```sh
+heimdall terraform states remap --profile nap --env dev \
+  --app webappdesenvolvimentoapi \
+  --to 51852c54-0000-0000-0000-000000000000
+```
+
+**Sem `--from`, a origem sai do próprio state**: é a única assinatura, além da
+de destino, que aparece nos ids (só os do `--rg`, se informado). Se aparecer
+mais de uma, o preflight reprova listando as candidatas, porque escolher seria
+adivinhar qual foi movida. Aí entra o `--from`, ou o `--rg` para estreitar. O
+state que só tem ids na assinatura de destino também reprova: já foi remapeado.
+
+A forma completa continua valendo:
 
 ```sh
 heimdall terraform states remap \

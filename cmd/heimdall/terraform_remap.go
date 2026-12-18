@@ -45,6 +45,10 @@ nunca editando o JSON do state, conforme o princípio do projeto.
 O id novo é derivado, não adivinhado: um move preserva o nome do resource group
 e do recurso, então só o segmento da assinatura muda.
 
+Sem --from, a origem sai do próprio state: a única assinatura, além da de
+destino, que aparece nos ids (só no --rg, se informado). Mais de uma candidata
+reprova o preflight listando todas — escolher seria adivinhar qual foi movida.
+
 Os recursos do state caem em três grupos, e todos aparecem no dry-run:
 
   - os que serão remapeados;
@@ -60,8 +64,15 @@ Storage receberia "não existe" para recurso que existe.
 Dry-run por padrão. Com --apply, o state é baixado para backup antes de
 qualquer escrita, e a execução para na primeira falha dizendo onde parou.
 
-Exemplo:
+Exemplos:
 
+  # pela aplicação e ambiente: a key sai do key_pattern do perfil
+  # ({env}/{app}.tfstate por padrão) e a origem, do state
+  heimdall terraform states remap --profile nap --env dev \
+    --app webappdesenvolvimentoapi \
+    --to 00000000-0000-0000-0000-000000000002
+
+  # tudo explícito
   heimdall terraform states remap \
     --from 00000000-0000-0000-0000-000000000001 \
     --to   00000000-0000-0000-0000-000000000002 \
@@ -74,7 +85,7 @@ Exemplo:
 
 	opts.bindBackend(cmd)
 	opts.bindKey(cmd)
-	cmd.Flags().StringVar(&opts.from, "from", "", "assinatura de origem (a que está nos ids do state)")
+	cmd.Flags().StringVar(&opts.from, "from", "", "assinatura de origem (a que está nos ids do state); omitida, é inferida do state")
 	cmd.Flags().StringVar(&opts.to, "to", "", "assinatura de destino (para onde os recursos foram movidos)")
 	cmd.Flags().StringVar(&opts.resourceGroup, "rg", "",
 		"estreita a troca a um resource group (recomendado: o move costuma ser de um RG)")

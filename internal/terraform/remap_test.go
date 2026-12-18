@@ -471,3 +471,87 @@ func TestWriteRemapPlanNaoImprimeOutroAtributo(t *testing.T) {
 		t.Errorf("valor de atributo vazou na saída:\n%s", buf.String())
 	}
 }
+
+func TestPlanRemapInfereAOrigem(t *testing.T) {
+	req := pedidoRemap("")
+	req.From = ""
+
+	p := planoRemap(t, clienteComState(stateParaRemap, "available"), req)
+
+	if p.Blocked() {
+		t.Fatalf("bloqueado: %+v", p.Checks)
+	}
+	if p.From != assinaturaOrigem {
+		t.Errorf("From = %q, queria %q", p.From, assinaturaOrigem)
+	}
+	if statusRemap(p, "assinatura de origem") != CheckOK {
+		t.Errorf("check de origem = %q, queria ok", statusRemap(p, "assinatura de origem"))
+	}
+	if p.Checks[0].Name != "backend fora do escopo" {
+		t.Errorf("o aviso do backend saiu do topo: %+v", p.Checks)
+	}
+	if !strings.Contains(p.Checks[0].Detail, assinaturaOrigem) {
+		t.Errorf("o aviso do backend não cita a origem inferida: %q", p.Checks[0].Detail)
+	}
+	if len(p.Targets()) != 3 {
+		t.Errorf("alvos = %d, queria 3", len(p.Targets()))
+	}
+}
+
+// Um state com recursos em duas assinaturas não diz qual delas foi movida.
+// Escolher seria adivinhar, então reprova listando as duas.
+func TestPlanRemapComDuasOrigensPedeOFrom(t *testing.T) {
+	outra := "33333333-3333-3333-3333-333333333333"
+	state := strings.Replace(stateParaRemap,
+		"/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/compartilhado-rg",
+		"/subscriptions/"+outra+"/resourceGroups/compartilhado-rg", 1)
+
+	req := pedidoRemap("")
+	req.From = ""
+	p := planoRemap(t, clienteComState(state, "available"), req)
+
+	if !p.Blocked() {
+		t.Fatal("não bloqueou com duas assinaturas candidatas")
+	}
+	detalhe := ""
+	for _, c := range p.Checks {
+		if c.Name == "assinatura de origem" {
+			detalhe = c.Detail
+		}
+	}
+	if !strings.Contains(detalhe, outra) || !strings.Contains(detalhe, assinaturaOrigem) || !strings.Contains(detalhe, "--from") {
+		t.Errorf("detalhe não lista as candidatas e o --from: %q", detalhe)
+	}
+	if len(p.Entries) != 0 {
+		t.Errorf("classificou recursos sem origem definida: %+v", p.Entries)
+	}
+
+	// Com --rg, só a assinatura daquele resource group conta.
+	req.ResourceGroup = "app-dev-rg"
+	p = planoRemap(t, clienteComState(state, "available"), req)
+	if p.Blocked() || p.From != assinaturaOrigem {
+		t.Errorf("com --rg: From = %q, checks %+v", p.From, p.Checks)
+	}
+}
+
+// State já remapeado: só sobra a assinatura de destino, que não conta.
+func TestPlanRemapJaRemapeado(t *testing.T) {
+	state := strings.ReplaceAll(stateParaRemap, assinaturaOrigem, assinaturaDestino)
+
+	req := pedidoRemap("")
+	req.From = ""
+	p := planoRemap(t, clienteComState(state, "available"), req)
+
+	if !p.Blocked() || statusRemap(p, "assinatura de origem") != CheckFail {
+		t.Errorf("não reprovou state já remapeado: %+v", p.Checks)
+	}
+}
+
+func TestValidateRemapAceitaOrigemVazia(t *testing.T) {
+	if err := ValidateRemap("", assinaturaDestino); err != nil {
+		t.Errorf("origem vazia recusada: %v", err)
+	}
+	if err := ValidateRemap(assinaturaOrigem, ""); err == nil {
+		t.Error("destino vazio aceito")
+	}
+}

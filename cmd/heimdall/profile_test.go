@@ -149,3 +149,59 @@ func TestListNaoExigeChave(t *testing.T) {
 		t.Error("os comandos que mexem em um state precisam exigir --key")
 	}
 }
+
+const configComPadrao = `
+profiles:
+  nap:
+    account: stterraform
+    container: nap
+    key: dev/padrao.tfstate
+    key_pattern: "{env}/{app}api.tfstate"
+`
+
+func TestAppEEnvMontamAChave(t *testing.T) {
+	casos := []struct {
+		nome   string
+		opts   targetOptions
+		queria string
+	}{
+		{"sem perfil usa o padrão",
+			targetOptions{account: "st", container: "nap", app: "webapp", env: "dev"},
+			"dev/webapp.tfstate"},
+		{"padrão do perfil vence a key do perfil",
+			targetOptions{profile: "nap", app: "pushweb", env: "hml"},
+			"hml/pushwebapi.tfstate"},
+	}
+	for _, c := range casos {
+		t.Run(c.nome, func(t *testing.T) {
+			if c.opts.profile != "" {
+				c.opts.configPath = escreveConfig(t, configComPadrao)
+			}
+			backend, err := c.opts.resolveBackend(true)
+			if err != nil {
+				t.Fatalf("resolveBackend: %v", err)
+			}
+			if backend.Key != c.queria {
+				t.Errorf("key = %q, queria %q", backend.Key, c.queria)
+			}
+		})
+	}
+}
+
+func TestKeyEAppJuntosSaoRecusados(t *testing.T) {
+	opts := targetOptions{account: "st", container: "c", key: "dev/a.tfstate", app: "a", env: "dev"}
+
+	_, err := opts.resolveBackend(true)
+	if err == nil || !strings.Contains(err.Error(), "alternativas") {
+		t.Fatalf("erro = %v, queria recusa por ambiguidade", err)
+	}
+}
+
+func TestEnvSemAppEhRecusado(t *testing.T) {
+	opts := targetOptions{account: "st", container: "c", env: "dev"}
+
+	_, err := opts.resolveBackend(true)
+	if err == nil || !strings.Contains(err.Error(), "--app") {
+		t.Fatalf("erro = %v, queria pedido de --app", err)
+	}
+}

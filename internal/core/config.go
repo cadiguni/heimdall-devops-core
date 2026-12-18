@@ -27,6 +27,10 @@ type Profile struct {
 	Container string `yaml:"container"`
 	Key       string `yaml:"key"`
 
+	// KeyPattern monta a chave do state a partir de --app e --env, com os
+	// marcadores {app} e {env}. Vazio usa DefaultKeyPattern.
+	KeyPattern string `yaml:"key_pattern"`
+
 	Org     string `yaml:"org"`
 	Project string `yaml:"project"`
 

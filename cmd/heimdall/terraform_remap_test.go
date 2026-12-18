@@ -32,14 +32,13 @@ func TestRemapValidaAntesDeIrAoAzure(t *testing.T) {
 	}
 }
 
-// --from e --to são validados no domínio, depois da resolução do perfil, e não
+// --to é validado no domínio, depois da resolução do perfil, e não
 // por MarkFlagRequired: o cobra valida antes do RunE, ou seja antes de o
 // --profile ter chance de preencher o backend.
-func TestRemapExigeAsDuasAssinaturas(t *testing.T) {
+func TestRemapExigeODestino(t *testing.T) {
 	backend := []string{"--account", "st", "--container", "c", "--key", "dev/app.tfstate"}
 
 	casos := map[string][]string{
-		"sem --from":  join("terraform", "states", "remap", backend, []string{"--to", "b"}),
 		"sem --to":    join("terraform", "states", "remap", backend, []string{"--from", "a"}),
 		"sem nenhuma": join("terraform", "states", "remap", backend),
 		"iguais":      join("terraform", "states", "remap", backend, []string{"--from", "a", "--to", "A"}),

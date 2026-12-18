@@ -28,6 +28,11 @@ type targetOptions struct {
 	container string
 	key       string
 
+	// app e env montam a key pelo key_pattern do perfil, como alternativa a
+	// --key.
+	app string
+	env string
+
 	org     string
 	project string
 }
@@ -45,6 +50,9 @@ func (o *targetOptions) bindBackend(cmd *cobra.Command) {
 
 func (o *targetOptions) bindKey(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&o.key, "key", "", "caminho do state dentro do container, ex.: dev/app.tfstate")
+	cmd.Flags().StringVar(&o.app, "app", "",
+		"aplicação: monta a --key pelo key_pattern do perfil (padrão "+core.DefaultKeyPattern+")")
+	cmd.Flags().StringVar(&o.env, "env", "", "ambiente (dev, hml, prod), usado com --app")
 }
 
 func (o *targetOptions) bindDevOps(cmd *cobra.Command) {
@@ -60,10 +68,23 @@ func (o *targetOptions) resolveBackend(needKey bool) (core.Backend, error) {
 		return core.Backend{}, err
 	}
 
+	key := o.key
+	if o.app != "" || o.env != "" {
+		// Duas formas de dizer a chave ao mesmo tempo é ambíguo, e escolher
+		// uma em silêncio poderia operar no state errado.
+		if o.key != "" {
+			return core.Backend{}, fmt.Errorf("--key e --app/--env são alternativas: informe só uma das formas")
+		}
+		key, err = core.BuildKey(profile.KeyPattern, o.app, o.env)
+		if err != nil {
+			return core.Backend{}, err
+		}
+	}
+
 	backend := core.ResolveBackend(core.Backend{
 		Account:   o.account,
 		Container: o.container,
-		Key:       o.key,
+		Key:       key,
 	}, profile)
 
 	if err := backend.Validate(needKey); err != nil {

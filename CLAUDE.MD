@@ -78,6 +78,12 @@ templates de pipeline compartilhados, Variable Groups e recursos Azure.
 - Nenhuma flag de alvo é `MarkFlagRequired`: a validação do cobra roda antes do
   RunE, ou seja antes de o `--profile` ter chance de preencher. Quem valida é o
   `core`, depois da resolução, citando a flag que falta e lembrando do perfil.
+- `--app`/`--env` montam a `--key` pelo `key_pattern` do perfil (padrão
+  `{env}/{app}.tfstate`, em `core.BuildKey`). Recusa marcador desconhecido,
+  nome com barra/`..`, e `--key` junto com `--app`: um engano ali opera em
+  outro state sem que o cabeçalho chame atenção a tempo.
+- O `remap` sem `--from` infere a origem do state e só aceita candidata única;
+  com mais de uma reprova listando todas, nunca escolhe.
 - O arquivo de perfis nunca guarda segredo, e é decodificado com
   `KnownFields(true)` para recusar campo desconhecido — inclusive tentativa de
   colocar chave de acesso ali.

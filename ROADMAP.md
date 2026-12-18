@@ -20,6 +20,7 @@ ideia.
 | `pipeline connections` | organização real, 61 service connections |
 | `pipeline references` | organização real: 61 conexões e 67 Variable Groups varridos |
 | `net check` | DNS, TCP, TLS, HTTP contra alvos públicos reais; SQL Server contra o gateway do Azure SQL; demais bancos e filas **só servidor simulado** |
+| `--app`/`--env` com `key_pattern` e `remap` inferindo o `--from` | **só teste unitário** (2026-12-18); o primeiro move real fecha a verificação junto com o `remap --apply` |
 | perfis de configuração | `--profile` verificado contra o container e a organização reais |
 | `heimdall version` e tags `v0.1.0` a `v0.3.1` | `go install …@v0.2.0` instala por versão, sem clonar |
 
@@ -185,6 +186,65 @@ esse caminho.
 Virar invólucro de `az` ou `terraform`, ou refazer tflint e checkov. O valor do
 heimdall está nas perguntas que essas ferramentas não respondem.
 
+## Propostas de 2026-12-18: o move entre assinaturas no dia a dia
+
+**Veio de uso real**: mover recursos de assinatura é rotina, e o state é
+corrigido à mão depois. O `remap` já fazia a correção. Esta leva tira a
+digitação: `--app`/`--env` montam a chave pelo `key_pattern` e o `--from` sai
+do state, então basta `--profile nap --env dev --app X --to <guid>`. O que
+segue é o resto, em ordem de prioridade.
+
+### Rodar o remap no próximo move real
+Antes de qualquer item abaixo. Fecha a lacuna do `--apply` e verifica o
+`--app`/`--env` e a inferência do `--from` contra um state de verdade. O que
+doer nessa execução reordena esta lista.
+
+### Lista do que conferir depois do move
+O state certo não basta: o plan ainda quebra se o resto continuar apontando
+para a assinatura antiga. Um relatório que junta o que o heimdall já lê:
+
+- `ARM_SUBSCRIPTION_ID` e afins nos Variable Groups (`pipeline variables`);
+- a service connection que a pipeline usa, ainda na assinatura antiga
+  (`pipeline references` já faz esse cruzamento);
+- ids fixos com `/subscriptions/<antiga>` nos `.tf` e `.tfvars` do `--chdir`;
+- o backend, se o storage account foi junto (o `remap` já avisa);
+- **role assignments, que não acompanham o move**: o escopo muda e elas se
+  perdem.
+
+É só leitura e reaproveita comandos prontos, por isso vem primeiro.
+
+### `--to` descoberto pelo Azure Resource Graph
+Dado o RG que o state rastreia, achar em qual assinatura ele está agora, entre
+as que o usuário enxerga. O comando ficaria só com `--app` e `--env`.
+**Ressalva do CLAUDE.MD**: o `remap` não consulta o ARM porque, para quem tem
+só acesso de dados, um 403 é indistinguível de "não existe". Então a busca é
+opcional: sem permissão vira erro explícito pedindo o `--to`, nunca "não
+encontrado".
+
+### `states find`: quais states um move atinge
+`--rg X` ou `--subscription Y`, varrendo um ou vários containers, lista os
+states com id apontando para lá. Um RG movido costuma afetar mais de um state
+(a API, a infra compartilhada, o front). O `coverage` já detecta "state
+rastreia RG que não está na assinatura"; com o Resource Graph, poderia dizer
+"movido para Y, rode o remap". Depende do `coverage` em vários containers.
+
+### Remap de vários states de uma vez
+Com o `find`, aplicar o `remap` a todos os states atingidos em sequência,
+parando no primeiro que reprovar. Cada um continua precisando do próprio
+`--chdir`, o que limita: talvez o caminho seja o template de pipeline abaixo.
+
+### Template de pipeline para o remap
+`heimdall-remap.yml` com parâmetros `app`, `env` e `to`: dry-run numa etapa,
+aprovação manual, `--apply` na seguinte, com a service connection do time. Tira
+da máquina de quem opera o requisito de módulo clonado com `init` feito — e o
+heimdall continua não rodando `init`: o passo de init é do YAML.
+
+### Estudar `import {}` + `removed {}` em vez de `rm` + `import`
+Deixaria a correção revisável no PR e aplicada no apply normal. **Não está
+verificado** como o Terraform trata um bloco `import` para endereço que já
+está no state com outro id; precisa de teste com terraform de verdade antes de
+qualquer desenho. O `moved {}` não serve: muda endereço, não id.
+
 ## Depois
 
 ### O move em si, entre assinaturas
@@ -193,6 +253,11 @@ pelo portal de FinOps), ele troca a assinatura nos ids. Falta o move em si — o
 `validateMoveResources` do Azure como primeiro passo, e acompanhar a operação
 assíncrona até o fim. Só vale construir se o portal de FinOps deixar de ser o
 lugar onde o move acontece.
+
+Uma parte vale mesmo com o move no portal: um `move plan` só de leitura, antes
+do move, com o resultado do `validateMoveResources` (o que pode ser movido) e
+os states, Variable Groups e service connections que serão afetados. É a lista
+de pós-move, só que antes.
 
 **O que está pendente de verificação, e é mais urgente que construir:** o
 `remap --apply`. O plano já foi conferido contra um move real — o

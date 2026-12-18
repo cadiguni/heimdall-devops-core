@@ -21,7 +21,12 @@ func WriteRemapPlan(w io.Writer, p *RemapPlan, apply bool) error {
 	if p.ModuleDir != "" {
 		fmt.Fprintf(tw, "  módulo\t%s\n", p.ModuleDir)
 	}
-	fmt.Fprintf(tw, "  de\t%s\n", p.From)
+	de := p.From
+	if de == "" {
+		// Inferência reprovada: a causa está nas verificações logo abaixo.
+		de = "(não inferida — veja as verificações)"
+	}
+	fmt.Fprintf(tw, "  de\t%s\n", de)
 	fmt.Fprintf(tw, "  para\t%s\n", p.To)
 	if err := tw.Flush(); err != nil {
 		return err

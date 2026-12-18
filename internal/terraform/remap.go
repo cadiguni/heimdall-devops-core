@@ -138,8 +138,11 @@ func PlanRemap(ctx context.Context, client StateClient, req RemapRequest) (*Rema
 
 	// O storage account do backend não pode estar na assinatura que está
 	// saindo: se estiver, o próprio state desaparece no meio da operação e não
-	// sobra nada para corrigir depois.
-	checkBackendOutOfScope(plan, req)
+	// sobra nada para corrigir depois. Com a origem inferida, o aviso só pode
+	// ser escrito depois de ler o state.
+	if req.From != "" {
+		checkBackendOutOfScope(plan, req)
+	}
 
 	entry, err := findState(ctx, client, req.Key)
 	if err != nil {
@@ -163,6 +166,20 @@ func PlanRemap(ctx context.Context, client StateClient, req RemapRequest) (*Rema
 		return nil, err
 	}
 
+	if req.From == "" {
+		from, ok := inferFrom(plan, inspection.Resources, req)
+		if !ok {
+			return plan, nil
+		}
+		req.From = from
+		plan.From = from
+		// Fica no topo, como quando a origem vem por flag: é o aviso que mais
+		// importa e não pode se perder no meio das verificações.
+		checkBackendOutOfScope(plan, req)
+		n := len(plan.Checks)
+		plan.Checks = append(plan.Checks[n-1:], plan.Checks[:n-1]...)
+	}
+
 	plan.Entries = classifyForRemap(inspection.Resources, req)
 	checkTargets(plan)
 	checkModule(plan, req.Module, inspection.Lineage, req.From)
@@ -172,13 +189,75 @@ func PlanRemap(ctx context.Context, client StateClient, req RemapRequest) (*Rema
 
 // ValidateRemap recusa o par de assinaturas antes de qualquer I/O.
 func ValidateRemap(from, to string) error {
-	if from == "" || to == "" {
-		return fmt.Errorf("informe a assinatura de origem (--from) e a de destino (--to)")
+	if to == "" {
+		return fmt.Errorf("informe a assinatura de destino (--to); a de origem (--from) sai do state quando omitida")
 	}
-	if strings.EqualFold(from, to) {
+	if from != "" && strings.EqualFold(from, to) {
 		return fmt.Errorf("origem e destino são a mesma assinatura: %s", from)
 	}
 	return nil
+}
+
+// inferFrom descobre a assinatura de origem pelos ids do próprio state.
+//
+// Só aceita resposta única. A de destino não conta, porque um state remapeado
+// pela metade já tem ids nela; data source não conta, porque não é remapeado.
+// Com mais de uma candidata, escolher seria adivinhar qual foi movida — então
+// lista as candidatas e pede o --from.
+func inferFrom(plan *RemapPlan, resources []StateResource, req RemapRequest) (string, bool) {
+	vistas := map[string]bool{}
+	var candidatas []string
+
+	for _, r := range resources {
+		if r.Mode == "data" {
+			continue
+		}
+		if req.ResourceGroup != "" && !containsFold(r.ID, "/resourceGroups/"+req.ResourceGroup) {
+			continue
+		}
+		sub := subscriptionOf(r.ID)
+		if sub == "" || strings.EqualFold(sub, req.To) {
+			continue
+		}
+		chave := strings.ToLower(sub)
+		if !vistas[chave] {
+			vistas[chave] = true
+			candidatas = append(candidatas, sub)
+		}
+	}
+
+	escopo := "no state"
+	if req.ResourceGroup != "" {
+		escopo = "nos ids do resource group " + req.ResourceGroup
+	}
+
+	switch len(candidatas) {
+	case 1:
+		plan.add("assinatura de origem", CheckOK, "inferida do state: %s", candidatas[0])
+		return candidatas[0], true
+	case 0:
+		plan.add("assinatura de origem", CheckFail,
+			"nenhuma assinatura além do destino aparece %s — o state já foi remapeado, ou confira o --to", escopo)
+	default:
+		plan.add("assinatura de origem", CheckFail,
+			"%d assinaturas aparecem %s (%s) — informe qual foi movida com --from, ou estreite com --rg",
+			len(candidatas), escopo, strings.Join(candidatas, ", "))
+	}
+	return "", false
+}
+
+// subscriptionOf extrai a assinatura de um id ARM, ou vazio se não for um.
+func subscriptionOf(id string) string {
+	const marca = "/subscriptions/"
+	i := strings.Index(strings.ToLower(id), marca)
+	if i < 0 {
+		return ""
+	}
+	resto := id[i+len(marca):]
+	if j := strings.Index(resto, "/"); j >= 0 {
+		resto = resto[:j]
+	}
+	return resto
 }
 
 // checkBackendOutOfScope é a verificação que não pode faltar.
