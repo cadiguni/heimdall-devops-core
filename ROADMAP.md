@@ -22,7 +22,7 @@ ideia.
 | `net check` | DNS, TCP, TLS, HTTP contra alvos públicos reais; SQL Server contra o gateway do Azure SQL; demais bancos e filas **só servidor simulado** |
 | `--app`/`--env` com `key_pattern` e `remap` inferindo o `--from` | **só teste unitário** (2026-12-18); o primeiro move real fecha a verificação junto com o `remap --apply` |
 | perfis de configuração | `--profile` verificado contra o container e a organização reais |
-| `heimdall version` e tags `v0.1.0` a `v0.3.1` | `go install …@v0.2.0` instala por versão, sem clonar |
+| `heimdall version` e tags `v0.1.0` a `v0.4.0` | `go install …@v0.2.0` instala por versão, sem clonar |
 
 ## Usar antes de construir
 
